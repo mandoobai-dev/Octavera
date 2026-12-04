@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 
+from octavera.flaws import find_flaws, flaw_report  # noqa: E402
 from octavera.generator import generate_project, parse_analyzer_errors, repair_files, snake  # noqa: E402
 from octavera.planning import plan_project  # noqa: E402
 from octavera.providers import build_ceo_router_from_env, build_router_from_env  # noqa: E402
@@ -24,7 +25,8 @@ def main() -> int:
     if router is None:
         print("no providers configured")
         return 1
-    idea = json.load(open(os.path.join(os.path.dirname(__file__), "idea_microhabit.json"), encoding="utf-8"))
+    idea_name = os.path.basename(env.get("IDEA_FILE") or "idea_microhabit.json")  # file name only, inside scripts/
+    idea = json.load(open(os.path.join(os.path.dirname(__file__), idea_name), encoding="utf-8"))
     plan = plan_project(router, idea)
     files = generate_project(router, plan)
     root = os.path.join("generated_project", snake(plan["name"]))
@@ -42,11 +44,15 @@ def main() -> int:
     for n in range(3):  # analysis, then up to 2 repair rounds
         out = subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout
         errs = parse_analyzer_errors(out)
-        rounds.append({"round": n, "error_files": {k: len(v) for k, v in errs.items()}})
-        print("analyze round", n, "errors:", sum(len(v) for v in errs.values()))
-        if not errs or n == 2:
+        flaws = find_flaws(plan, files)
+        rounds.append({"round": n, "error_files": {k: len(v) for k, v in errs.items()},
+                       "flaws": {k: v for k, v in flaws.items()}})
+        print("analyze round", n, "errors:", sum(len(v) for v in errs.values()), "flaws:", sum(len(v) for v in flaws.values()))
+        if flaws:
+            print(flaw_report(flaws))
+        if (not errs and not flaws) or n == 2:
             break
-        if not repair_files(router, plan, files, out):
+        if not repair_files(router, plan, files, out, flaws):
             break
         write()
     plan["repair_rounds"] = rounds
