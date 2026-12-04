@@ -145,6 +145,28 @@ void main() {{
 """
 
 
+_SAMPLE = {"String": "'sample'", "int": "7", "double": "1.5", "bool": "true", "DateTime": "DateTime.utc(2024, 1, 2, 3, 4, 5)"}
+
+
+def gen_model_tests(pkg: str, plan: dict) -> str:
+    """Deterministic unit tests for every data model: JSON round trip, field
+    values kept, and a second round trip stays identical."""
+    models = plan["architecture"]["data_models"]
+    imports = "\n".join(f"import 'package:{pkg}/models/{camel_file(m['name'])}.dart';" for m in models)
+    body = []
+    for m in models:
+        args = ", ".join(f"{f['name']}: {_SAMPLE[f['type']]}" for f in m["fields"])
+        first = m["fields"][0]
+        body.append(f"""  test('{m['name']} survives a JSON round trip', () {{
+    final a = {m['name']}({args});
+    final b = {m['name']}.fromJson(jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>);
+    expect(b.toJson(), a.toJson());
+    expect(b.{first['name']}, a.{first['name']});
+    expect(jsonEncode(b.toJson()), jsonEncode({m['name']}.fromJson(b.toJson()).toJson()));
+  }});""")
+    return "import 'dart:convert';\n\nimport 'package:flutter_test/flutter_test.dart';\n" + imports + "\n\nvoid main() {\n" + "\n\n".join(body) + "\n}\n"
+
+
 # ----------------------------- AI-written screens --------------------------
 
 _SCREEN_INSTR = """You are the Development Director. Write ONE complete Flutter (Dart 3, Material 3) screen file.
@@ -212,7 +234,8 @@ def generate_project(router: ProviderRouter, plan: dict) -> dict[str, str]:
         "analysis_options.yaml": "include: package:flutter_lints/flutter.yaml\n",
         "lib/main.dart": gen_main(pkg, plan),
         "lib/store.dart": STORE,
-        f"test/widget_test.dart": gen_test(pkg, plan),
+        "test/widget_test.dart": gen_test(pkg, plan),
+        "test/models_test.dart": gen_model_tests(pkg, plan),
         ".gitignore": ".dart_tool/\nbuild/\n.flutter-plugins*\n",
     }
     for m in plan["architecture"]["data_models"]:
