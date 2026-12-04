@@ -12,9 +12,43 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 
 from octavera.flaws import find_flaws, flaw_report  # noqa: E402
+from octavera.improve import apply as apply_improvements, bump_pubspec, propose  # noqa: E402
 from octavera.generator import generate_project, parse_analyzer_errors, repair_files, snake  # noqa: E402
 from octavera.planning import plan_project  # noqa: E402
 from octavera.providers import build_ceo_router_from_env, build_router_from_env  # noqa: E402
+
+
+def improve_version(router, plan, files, root, write) -> None:
+    """Version 0.1.1: keep the 0.1.0 files as baseline, apply up to 3 AI-proposed
+    improvements, re-run analyze, keep the result only if it has no errors."""
+    import shutil
+    pkg = snake(plan["name"])
+    base_root = os.path.join("baseline_project", pkg)
+    shutil.rmtree("baseline_project", ignore_errors=True)
+    shutil.copytree(root, base_root, ignore=shutil.ignore_patterns("build", ".dart_tool"))
+    baseline = dict(files)
+    out = subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout
+    notes = "\n".join(l.strip()[:160] for l in out.splitlines() if " • " in l)[:1500]
+    notes += "\n" + flaw_report(find_flaws(plan, files))
+    items = propose(router, plan, files, notes)
+    new, log = apply_improvements(router, plan, files, pkg, items)
+    result = {"proposed": items, "log": log, "kept": False}
+    if any(e["applied"] for e in log):
+        new["pubspec.yaml"], version = bump_pubspec(new["pubspec.yaml"])
+        files.clear()
+        files.update(new)
+        write()
+        errs = parse_analyzer_errors(subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout)
+        print("improve: analyze errors after improvement:", sum(len(v) for v in errs.values()))
+        if errs:
+            files.clear()
+            files.update(baseline)
+            write()
+            result["reverted"] = "analyzer errors after improvement"
+        else:
+            result.update(kept=True, version=version)
+    print("improve:", json.dumps(result)[:800])
+    plan["improvement"] = result
 
 
 def main() -> int:
@@ -56,6 +90,8 @@ def main() -> int:
             break
         write()
     plan["repair_rounds"] = rounds
+    if env.get("IMPROVE") == "1" and not parse_analyzer_errors(subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout):
+        improve_version(router, plan, files, root, write)
     plan["usage"] = router.usage_log
     with open("plan.json", "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
