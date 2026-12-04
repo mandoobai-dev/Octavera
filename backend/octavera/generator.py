@@ -176,6 +176,9 @@ Screen: {name} - {purpose}. Elements: {elements}.
 Navigate only with Navigator.pushNamed(context, '/<id>') to these routes: {nav}.
 Storage API (import 'package:{pkg}/store.dart'): AppStore.instance.list(String model) -> Future<List<Map<String,dynamic>>>;
 AppStore.instance.saveAll(String model, List<Map<String,dynamic>> items). Models and fields: {models}.
+Model classes already exist in package:{pkg}/models/<file>.dart: const constructor with named required fields of EXACTLY the listed types
+(a DateTime field takes a DateTime value, never a String), plus toJson() -> Map and a Model.fromJson(Map) factory. Nothing else exists:
+never call toMap, copyWith, fromMap or any other method. Save with item.toJson(); read with Model.fromJson(map).
 Each item map has an 'id' (String) you create yourself from DateTime.now().microsecondsSinceEpoch.toString().
 Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
 Forbidden: network, files, directories, platform channels, URLs, API keys (use only AppStore for data; export by showing text in a dialog).
@@ -278,7 +281,11 @@ def parse_analyzer_errors(text: str) -> dict[str, list[str]]:
 
 
 _REPAIR = """You are the Development Director. This Flutter screen file failed `flutter analyze`.
-Fix ONLY these errors and keep the behaviour. Same class and constructor. No dart:io, no File or Directory.
+Fix ONLY these errors and keep the behaviour. Same class and constructor.
+Model classes already exist in package:{pkg}/models/<file>.dart: const constructor with named required fields of EXACTLY the listed types
+(a DateTime field takes a DateTime value, never a String), plus toJson() -> Map and a Model.fromJson(Map) factory. Nothing else exists:
+never call toMap, copyWith, fromMap or any other method. Save with item.toJson(); read with Model.fromJson(map).
+Models and fields: {models}. No dart:io, no File or Directory.
 Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
 Import only what you use. Answer with the full corrected Dart source only, no markdown.
 Errors:
@@ -306,12 +313,13 @@ def repair_files(router: ProviderRouter, plan: dict, files: dict[str, str], anal
     pkg = snake(plan["name"])
     deps = plan["architecture"]["dependencies"]
     extra = "".join(f", package:{d}/{d}.dart" for d in deps if d != "shared_preferences")
+    models_txt = "; ".join(f"{m['name']}({', '.join(f['name'] + ':' + f['type'] for f in m['fields'])})" for m in plan["architecture"]["data_models"])
     changed = []
     for path, errs in _merge(parse_analyzer_errors(analyzer_text), extra_errors).items():
         if path not in files or not path.startswith("lib/screens/"):
             continue
         cls = pascal(path.split("/")[-1].removesuffix("_screen.dart")) + "Screen"
-        instr = _REPAIR.format(pkg=pkg, extra=extra, errors="\n".join(errs[:15]), src=files[path])
+        instr = _REPAIR.format(pkg=pkg, extra=extra, models=models_txt, errors="\n".join(errs[:15]), src=files[path])
         try:
             resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: repair {path}"[:900],
                                                    instruction=instr, max_output_tokens=6000))

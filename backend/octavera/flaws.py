@@ -40,7 +40,7 @@ def find_flaws(plan: dict, files: dict[str, str]) -> dict[str, list[str]]:
             if path in files and f"'/{sc['id']}'" not in alltext and f"{pascal(sc['id'])}Screen(" not in alltext:
                 add(f"lib/screens/{first}_screen.dart", f"line 1: screen '{sc['id']}' is never reachable. Add a visible control that opens it with Navigator.pushNamed(context, '/{sc['id']}').")
         for m in plan["architecture"].get("data_models", []):
-            cls = pascal(m["name"]) if "name" in m else None
+            cls = m.get("name")
             if not cls:
                 continue
             used = any(cls in s for p, s in files.items() if p.startswith("lib/screens/") or p == "lib/store.dart")
