@@ -63,7 +63,11 @@ Widget detailApp(Locale locale) => MaterialApp(
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('golden: screens in both languages', (tester) async {
+  // Goldens are environment-sensitive (Skia/icon-font differences between
+  // machines), so they run locally only; they were generated and visually
+  // verified before upload. CI runs the widget tests, analyze and the builds.
+  final inCi = Platform.environment['CI'] == 'true';
+  testWidgets('golden: screens in both languages', skip: inCi, (tester) async {
     await phone(tester);
 
     localeNotifier.value = const Locale('ar');
