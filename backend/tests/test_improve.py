@@ -77,3 +77,17 @@ def test_screens_may_import_dart_async_for_timers():
     assert "dart:async" in validate_screen(src, "HomeScreen", "demo", [])
     with pytest.raises(GenerationError):
         validate_screen(src.replace("dart:async", "dart:io"), "HomeScreen", "demo", [])
+
+
+def test_weak_spots_and_outline():
+    from octavera.improve import screen_outline, weak_spots
+    src = "import 'x';\nListView(children: []); TextField(); onPressed: () {}; Text('Add habit')"
+    f = {"lib/screens/a_screen.dart": src}
+    w = weak_spots(f, list(f))
+    assert "no empty state" in w and "not checked" in w and "no feedback" in w
+    assert "Add habit" in screen_outline(f, list(f))
+
+
+def test_propose_rejects_lint_changes():
+    ans = json.dumps({"improvements": [{"file": "lib/screens/home_screen.dart", "change": "Remove the unused import at the top."}]})
+    assert propose(R([ans, ans, ans]), PLAN, FILES, "") == []
