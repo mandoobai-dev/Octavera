@@ -167,3 +167,11 @@ def test_json_wrapped_in_prose_is_accepted_and_retry_count():
     assert _json("Here you go:\n```json\n{\"a\": 1}\n```\nDone.") == {"a": 1}
     with pytest.raises(Exception):
         _json("no json here")
+
+
+def test_generated_model_tests_cover_every_model():
+    from octavera.generator import gen_model_tests
+    plan = plan_project_fixed()
+    src = gen_model_tests("micro_habit", plan)
+    assert "Habit survives a JSON round trip" in src and "package:micro_habit/models/habit.dart" in src
+    assert "DateTime.utc" not in src  # no DateTime field in this fixture
