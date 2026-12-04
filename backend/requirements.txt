@@ -1,2 +1,4 @@
 fastapi>=0.110
 pydantic>=2
+# fastapi 0.162.x pulls opentelemetry-api; 1.46.0 breaks its telemetry layer (TypeError in tests)
+opentelemetry-api<1.46
