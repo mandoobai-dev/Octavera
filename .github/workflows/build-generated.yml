@@ -12,6 +12,9 @@ on:
       idea_file:
         description: "Idea JSON file name inside scripts/"
         default: "idea_microhabit.json"
+      improve:
+        description: "Make an improved version 0.1.1 (1 = yes)"
+        default: "0"
 
 permissions:
   contents: read
@@ -31,6 +34,7 @@ jobs:
       - run: python scripts/plan_trial.py
         env:
           IDEA_FILE: ${{ inputs.idea_file }}
+          IMPROVE: ${{ inputs.improve }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -43,6 +47,7 @@ jobs:
           path: |
             plan.json
             generated_project
+            baseline_project
   build:
     needs: generate
     runs-on: ubuntu-latest
