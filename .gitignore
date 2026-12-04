@@ -1,0 +1,19 @@
+# Flutter/Dart build artifacts (the Android scaffold is generated in CI)
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+android/
+.idea/
+.vscode/
+*.iml
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# Environment and secrets
+.env
+*.pem
+*.key
