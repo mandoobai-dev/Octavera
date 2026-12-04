@@ -95,6 +95,27 @@ def parse_report(manager_key: str, text: str) -> ManagerReport:
     return ManagerReport(manager_key, clean, tuple(evidence), vetoes)
 
 
+_RETRY_NUDGE = ("\nYour previous answer failed strict validation. Answer again "
+                "with JSON only: all 8 criteria, numbers 0-10, no other text.")
+
+
+def _valid_report(router: ProviderRouter, key: str, idea_text: str) -> ManagerReport:
+    """One manager, schema-validated JSON with exactly one retry (owner ruling,
+    Dec 4): the first invalid answer is re-asked once with a stricter nudge;
+    a second invalid answer is a failure, never a guessed rating."""
+    instruction = instruction_for(key)
+    last_error: ProviderError | None = None
+    for attempt in range(2):
+        resp = router.generate(ProviderRequest(manager=key, idea_text=idea_text,
+                                               instruction=instruction))
+        try:
+            return parse_report(key, resp.text)
+        except ProviderError as e:
+            last_error = e
+            instruction = instruction_for(key) + _RETRY_NUDGE
+    raise last_error or ProviderError(f"{key}: invalid answer")
+
+
 def run_live_scoring(router: ProviderRouter, idea_text: str,
                      managers: Sequence[str] | None = None) -> tuple[ScoreResult, list[ManagerReport]]:
     """Ask every rating manager, then compute the deterministic score.
@@ -105,9 +126,7 @@ def run_live_scoring(router: ProviderRouter, idea_text: str,
     failures: dict[str, str] = {}
     for key in keys:
         try:
-            resp = router.generate(ProviderRequest(manager=key, idea_text=idea_text,
-                                                   instruction=instruction_for(key)))
-            reports.append(parse_report(key, resp.text))
+            reports.append(_valid_report(router, key, idea_text))
         except (AllProvidersUnavailable, ProviderError) as e:
             failures[key] = str(e)
     if failures:
