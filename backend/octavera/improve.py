@@ -27,7 +27,7 @@ Known problems from analysis and checks: {notes}"""
 _APPLY = """You are the Development Director. Improve this Flutter screen file with the change below, and keep everything else working.
 Change: {change}
 Same class and constructor. Keep every existing route, store call and model use. No dart:io, no File or Directory.
-Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
+Allowed imports only: package:flutter/material.dart, dart:async (Timer for timers), dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
 Model classes have only a const constructor with named required fields, toJson() and Model.fromJson(map). Import only what you use.
 Answer with the full Dart source only, no markdown.
 Current source:

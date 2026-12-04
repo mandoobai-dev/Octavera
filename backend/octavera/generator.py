@@ -180,7 +180,7 @@ Model classes already exist in package:{pkg}/models/<file>.dart: const construct
 (a DateTime field takes a DateTime value, never a String), plus toJson() -> Map and a Model.fromJson(Map) factory. Nothing else exists:
 never call toMap, copyWith, fromMap or any other method. Save with item.toJson(); read with Model.fromJson(map).
 Each item map has an 'id' (String) you create yourself from DateTime.now().microsecondsSinceEpoch.toString().
-Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
+Allowed imports only: package:flutter/material.dart, dart:async (Timer for timers), dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
 Forbidden: network, files, directories, platform channels, URLs, API keys (use only AppStore for data; export by showing text in a dialog).
 Import only what you actually use (unused imports are errors in review). Handle empty and loading states.
 Answer with the Dart source only, no markdown fences, no explanation."""
@@ -206,7 +206,7 @@ def validate_screen(src: str, cls: str, pkg: str, deps: list[str]) -> str:
     for tok in FORBIDDEN:
         if tok in code:
             raise GenerationError(f"forbidden token: {tok}")
-    allowed = {"package:flutter/material.dart", "dart:convert", "dart:math", f"package:{pkg}/store.dart"}
+    allowed = {"package:flutter/material.dart", "dart:async", "dart:convert", "dart:math", f"package:{pkg}/store.dart"}
     allowed |= {f"package:{d}/{d}.dart" for d in deps if d != "shared_preferences"}
     for imp in re.findall(r"import\s+['\"]([^'\"]+)['\"]", code):
         if imp not in allowed and not imp.startswith(f"package:{pkg}/models/"):
@@ -286,7 +286,7 @@ Model classes already exist in package:{pkg}/models/<file>.dart: const construct
 (a DateTime field takes a DateTime value, never a String), plus toJson() -> Map and a Model.fromJson(Map) factory. Nothing else exists:
 never call toMap, copyWith, fromMap or any other method. Save with item.toJson(); read with Model.fromJson(map).
 Models and fields: {models}. No dart:io, no File or Directory.
-Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
+Allowed imports only: package:flutter/material.dart, dart:async (Timer for timers), dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
 Import only what you use. Answer with the full corrected Dart source only, no markdown.
 Errors:
 {errors}
