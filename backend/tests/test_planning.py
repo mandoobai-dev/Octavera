@@ -50,7 +50,7 @@ def router(by_manager=None, screen_text=None):
 
         def generate(self, req: ProviderRequest, timeout_s: float):
             if req.manager == "development":
-                cls = req.instruction.split("Class: `class ")[1].split(" ")[0]
+                cls = req.instruction.split("Class: `class ")[1].split(" ")[0] if "Class: `class " in req.instruction else "HomeScreen"
                 return ProviderResponse("fake", "m", screen_text or SCREEN_SRC.format(cls=cls), 1, 1)
             return ProviderResponse("fake", "m", json.dumps(by_manager[req.manager]), 1, 1)
 
@@ -137,3 +137,26 @@ def test_generate_fails_loudly_on_invalid_screen():
 def plan_project_fixed():
     return {"name": "Micro Habit", "prd": PRD, "user_stories": [], "screens": validate_screens(SCREENS),
             "architecture": validate_architecture(ARCH)}
+
+
+def test_validator_rejects_file_class_even_without_import():
+    ok = SCREEN_SRC.format(cls="HomeScreen")
+    bad = ok.replace("items = v", "items = v").replace("List<Map<String, dynamic>> items = [];", "List<Map<String, dynamic>> items = [];\n  void x() { File('a'); }")
+    with pytest.raises(GenerationError):
+        validate_screen(bad, "HomeScreen", "micro_habit", ["shared_preferences"])
+
+
+def test_parse_analyzer_errors_and_repair_round():
+    from octavera.generator import parse_analyzer_errors, repair_files
+    text = ("  error \u2022 The method 'File' isn't defined \u2022 lib/screens/home_screen.dart:7:3 \u2022 undefined_method\n"
+            "   info \u2022 something \u2022 lib/screens/home_screen.dart:1:1 \u2022 x\n"
+            "warning \u2022 Unused import \u2022 lib/screens/home_screen.dart:2:8 \u2022 unused_import\n")
+    assert parse_analyzer_errors(text) == {"lib/screens/home_screen.dart": ["line 7: The method 'File' isn't defined"]}
+    plan = plan_project_fixed()
+    files = generate_project(router(), plan)
+    fixed = SCREEN_SRC.format(cls="HomeScreen").replace("'t'", "'fixed'")
+    assert repair_files(router(screen_text=fixed), plan, files, text) == ["lib/screens/home_screen.dart"]
+    assert "fixed" in files["lib/screens/home_screen.dart"]
+    # a rejected repair leaves the file unchanged
+    before = files["lib/screens/home_screen.dart"]
+    assert repair_files(router(screen_text="nope " * 80), plan, files, text) == [] and files["lib/screens/home_screen.dart"] == before
