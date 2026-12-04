@@ -17,12 +17,15 @@ from .versions import bump
 MAX_IMPROVEMENTS = 3
 
 _PROPOSE = """You are the Product Director reviewing a finished first version of a small Android app.
-Propose at most 3 small, concrete improvements that make it more useful or more correct. Each one changes exactly ONE existing file.
-Prefer: a user story that is only partly done, a missing empty/error state, input checks, a clearer layout. No new screens, no new packages, no new files.
+Propose at most 3 improvements that add real user value. Each one changes exactly ONE existing file.
+Work in this order: (1) a user story that is missing or only partly done in the screens, (2) a weak spot from the list below, (3) a layout or wording fix.
+Do NOT propose lint cleanups, unused imports, const keywords or formatting. No new screens, no new packages, no new files.
+Each change must be visible to the user (a new control, a state, a check, a message) and say what the user will see.
 Allowed files: {files}.
 Answer with JSON only: {{"improvements": [{{"file": "<one allowed file>", "change": "<one or two sentences>"}}]}}
 User stories: {stories}
-Known problems from analysis and checks: {notes}"""
+What each screen file contains (outline): {outline}
+Weak spots found by code checks: {notes}"""
 
 _APPLY = """You are the Development Director. Improve this Flutter screen file with the change below, and keep everything else working.
 Change: {change}
@@ -40,6 +43,38 @@ def improvable_files(plan: dict, files: dict[str, str]) -> list[str]:
     if plan.get("category") == "game":
         return [p for p in ("lib/game/app_game.dart",) if p in files]
     return sorted(p for p in files if p.startswith("lib/screens/") and p.endswith("_screen.dart"))
+
+
+_LINT = re.compile(r"\b(unused|const\b|prefer_|lint|formatting|trailing comma|deprecated)", re.I)
+
+
+def screen_outline(files: dict[str, str], allowed: list[str]) -> str:
+    """Short digest per screen: visible text literals, so the model can see which stories are covered."""
+    out = []
+    for p in allowed:
+        lits = []
+        for m in re.finditer(r"Text\(\s*'([^'$]{2,40})'", files[p]):
+            if m.group(1) not in lits:
+                lits.append(m.group(1))
+        out.append(f"{p.split('/')[-1]}: " + (", ".join(lits[:12]) or "no visible text"))
+    return " | ".join(out)[:1500]
+
+
+def weak_spots(files: dict[str, str], allowed: list[str]) -> str:
+    """Code-side checks for missing states: empty list, input validation, feedback after actions."""
+    found = []
+    for p in allowed:
+        src = files[p]
+        n = p.split("/")[-1]
+        if ("ListView" in src or "GridView" in src) and not re.search(r"isEmpty|isNotEmpty|length\s*==\s*0", src):
+            found.append(f"{n}: list with no empty state")
+        if "TextField" in src and not re.search(r"trim\(\)|isEmpty|validator|errorText", src):
+            found.append(f"{n}: text input is not checked")
+        if re.search(r"onPressed|onTap", src) and "SnackBar" not in src and "showDialog" not in src:
+            found.append(f"{n}: actions give no feedback message")
+        if "Tooltip" not in src and "semanticLabel" not in src and "Semantics" not in src:
+            found.append(f"{n}: no accessibility labels")
+    return "; ".join(found)[:1000]
 
 
 def _json(text: str) -> dict:
@@ -60,7 +95,8 @@ def propose(router: ProviderRouter, plan: dict, files: dict[str, str], notes: st
     if not allowed:
         return []
     instr = _PROPOSE.format(files=", ".join(allowed), stories="; ".join(s["i_want"] for s in plan.get("user_stories", []))[:1200],
-                            notes=notes[:1500] or "none")
+                            outline=screen_outline(files, allowed),
+                            notes=(weak_spots(files, allowed) + " " + notes)[:1500].strip() or "none")
     for _ in range(3):
         try:
             resp = router.generate(ProviderRequest(manager="business", idea_text=f"{plan['name']}: {plan['prd']['summary']}"[:900],
@@ -71,7 +107,7 @@ def propose(router: ProviderRouter, plan: dict, files: dict[str, str], notes: st
             out = []
             for it in items[:MAX_IMPROVEMENTS]:
                 if (isinstance(it, dict) and it.get("file") in allowed and isinstance(it.get("change"), str)
-                        and 10 <= len(it["change"].strip()) <= 400):
+                        and 10 <= len(it["change"].strip()) <= 400 and not _LINT.search(it["change"])):
                     out.append({"file": it["file"], "change": " ".join(it["change"].split())})
             if out:
                 return out
