@@ -154,3 +154,32 @@ def discover(body: DiscoverIn) -> dict:
         return discover_and_evaluate(router, build_ceo_router_from_env(dict(os.environ)), runner, store, body.category, body.count)
     except AllProvidersUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e)) from None
+
+
+# ---- M6: versions and downloads (files live under OCTAVERA_DATA_DIR/projects) ----
+
+def _version_store():
+    from .versions import VersionStore
+    return VersionStore(os.path.join(os.environ.get("OCTAVERA_DATA_DIR", "data"), "projects"))
+
+
+@app.get("/api/v1/projects/{project_id}/versions")
+def project_versions(project_id: str) -> dict:
+    from .versions import VersionError
+    try:
+        return {"project_id": project_id, "versions": _version_store().list(project_id)}
+    except VersionError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+
+
+@app.get("/api/v1/projects/{project_id}/versions/{version}/download/{kind}")
+def project_download(project_id: str, version: str, kind: str):
+    """Serve the stored APK, source ZIP or build report after re-checking its SHA-256.
+    The checksum is also returned in the X-Octavera-SHA256 header."""
+    from fastapi.responses import FileResponse
+    from .versions import VersionError
+    try:
+        path, info = _version_store().file_path(project_id, version, kind)
+    except VersionError as e:
+        raise HTTPException(status_code=404 if "not found" in str(e) or "no " in str(e) else 422, detail=str(e)) from None
+    return FileResponse(path, filename=info["name"], headers={"X-Octavera-SHA256": info["sha256"]})
