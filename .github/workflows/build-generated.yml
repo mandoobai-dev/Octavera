@@ -8,6 +8,10 @@ name: Generate and build APK
 # The APK is uploaded only if it passed validation (see scripts/finalize_build.py).
 on:
   workflow_dispatch:
+    inputs:
+      idea_file:
+        description: "Idea JSON file name inside scripts/"
+        default: "idea_microhabit.json"
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ jobs:
           channel: stable
       - run: python scripts/plan_trial.py
         env:
+          IDEA_FILE: ${{ inputs.idea_file }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
