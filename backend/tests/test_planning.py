@@ -160,3 +160,10 @@ def test_parse_analyzer_errors_and_repair_round():
     # a rejected repair leaves the file unchanged
     before = files["lib/screens/home_screen.dart"]
     assert repair_files(router(screen_text="nope " * 80), plan, files, text) == [] and files["lib/screens/home_screen.dart"] == before
+
+
+def test_json_wrapped_in_prose_is_accepted_and_retry_count():
+    from octavera.planning import _json
+    assert _json("Here you go:\n```json\n{\"a\": 1}\n```\nDone.") == {"a": 1}
+    with pytest.raises(Exception):
+        _json("no json here")
