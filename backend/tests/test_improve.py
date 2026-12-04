@@ -69,3 +69,11 @@ def test_bump_pubspec():
     assert bump_pubspec("name: a\nversion: 0.1.0+1\nx: 1\n") == ("name: a\nversion: 0.1.1+2\nx: 1\n", "0.1.1")
     with pytest.raises(GenerationError):
         bump_pubspec("name: a\n")
+
+
+def test_screens_may_import_dart_async_for_timers():
+    from octavera.generator import validate_screen
+    src = "import 'dart:async';\n" + SCREEN.replace("'hi'", "'hello timer'") + "// padding " + "x" * 200
+    assert "dart:async" in validate_screen(src, "HomeScreen", "demo", [])
+    with pytest.raises(GenerationError):
+        validate_screen(src.replace("dart:async", "dart:io"), "HomeScreen", "demo", [])
