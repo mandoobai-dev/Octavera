@@ -46,12 +46,15 @@ class ManagerReport:
     veto_reasons: tuple[str, ...]
 
 
-def instruction_for(manager_key: str) -> str:
+def instruction_for(manager_key: str, facts: str = "") -> str:
     m = next(m for m in MANAGERS if m.key == manager_key)
     criteria = "\n".join(f"- {k} (weight {w} of 100)" for k, w in CRITERIA)
     return _INSTRUCTION_TEMPLATE.format(
         name=m.name_en, responsibility=m.responsibility_en,
-        criteria=criteria, veto_reasons=", ".join(VETO_REASONS))
+        criteria=criteria, veto_reasons=", ".join(VETO_REASONS)) + (
+        "\n\nResearch facts fetched by code from public sources (retrieval dates and URLs are "
+        "recorded by code; you may rely on these, but do not claim demand from them):\n" + facts
+        if facts else "")
 
 
 def parse_report(manager_key: str, text: str) -> ManagerReport:
@@ -99,11 +102,11 @@ _RETRY_NUDGE = ("\nYour previous answer failed strict validation. Answer again "
                 "with JSON only: all 8 criteria, numbers 0-10, no other text.")
 
 
-def _valid_report(router: ProviderRouter, key: str, idea_text: str) -> ManagerReport:
+def _valid_report(router: ProviderRouter, key: str, idea_text: str, facts: str = "") -> ManagerReport:
     """One manager, schema-validated JSON with exactly one retry (owner ruling,
     Dec 4): the first invalid answer is re-asked once with a stricter nudge;
     a second invalid answer is a failure, never a guessed rating."""
-    instruction = instruction_for(key)
+    instruction = instruction_for(key, facts)
     last_error: ProviderError | None = None
     for attempt in range(2):
         resp = router.generate(ProviderRequest(manager=key, idea_text=idea_text,
@@ -112,7 +115,7 @@ def _valid_report(router: ProviderRouter, key: str, idea_text: str) -> ManagerRe
             return parse_report(key, resp.text)
         except ProviderError as e:
             last_error = e
-            instruction = instruction_for(key) + _RETRY_NUDGE
+            instruction = instruction_for(key, facts) + _RETRY_NUDGE
     raise last_error or ProviderError(f"{key}: invalid answer")
 
 

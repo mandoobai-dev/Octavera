@@ -21,7 +21,7 @@ from .managers import MANAGERS
 from .orchestrator import RATING_MANAGERS, ManagerReport, _valid_report
 from .providers.base import (AllProvidersUnavailable, ProviderError, ProviderRequest,
                              ProviderRouter)
-from .scoring import CRITERIA, BANDS, ScoreResult, score_idea
+from .scoring import CRITERIA, BANDS, Evidence, ScoreResult, score_idea
 
 DISAGREEMENT_SPREAD = 4.0  # a criterion where two managers differ by >= 4 points
 APPROVABLE_BANDS = ("exceptional", "strong", "good")
@@ -51,6 +51,7 @@ class ProjectState:
     decisions: list[dict] = field(default_factory=list)  # decision history
     score: ScoreResult | None = None
     reports: list[ManagerReport] = field(default_factory=list)
+    research: list[dict] = field(default_factory=list)
 
     def send(self, sender: str, recipient: str, kind: str, body: dict) -> Message:
         m = Message(len(self.messages) + 1, sender, recipient, kind, body)
@@ -60,6 +61,17 @@ class ProjectState:
     def record_decision(self, manager: str, decision: str, reasons: list[str]) -> None:
         self.decisions.append({"seq": len(self.decisions) + 1, "manager": manager,
                                "decision": decision, "reasons": reasons, "at": _now()})
+
+
+def _evidence(reports: list[ManagerReport], findings: list) -> list[Evidence]:
+    """Verified evidence comes ONLY from code-fetched findings (URL, timestamp,
+    excerpt recorded by the connector). Whatever the AI labels 'verified' is
+    demoted to an assumption: a model cannot vouch for its own sources."""
+    out = [Evidence(f.criterion, "verified", f.source_domain, f.url, f.retrieved_on, f.excerpt) for f in findings]
+    for r in reports:
+        for e in r.evidence:
+            out.append(Evidence(e.criterion, "assumption", e.source_domain, e.url, e.retrieved_on, e.excerpt))
+    return out
 
 
 def find_disagreements(reports: list[ManagerReport]) -> list[dict]:
@@ -147,13 +159,17 @@ def ceo_decide(router: ProviderRouter, state: ProjectState) -> None:
 
 def run_evaluation(router: ProviderRouter, idea_text: str,
                    ceo_router: ProviderRouter | None = None,
+                   findings: list | None = None,
                    on_step: Callable[[ProjectState], None] | None = None) -> ProjectState:
     """Idea in, structured collaboration, CEO decision out."""
+    findings = findings or []
+    facts = "\n".join(f"- [{f.connector}] {f.excerpt}" for f in findings)
     st = ProjectState(idea_text=idea_text, status="evaluating")
+    st.research = [f.__dict__ for f in findings]
     for m in RATING_MANAGERS:
         st.manager_status[m.key] = "running"
         try:
-            rep = _valid_report(router, m.key, idea_text)
+            rep = _valid_report(router, m.key, idea_text, facts)
         except (AllProvidersUnavailable, ProviderError) as e:
             st.manager_status[m.key] = "failed"
             st.manager_errors[m.key] = str(e)
@@ -174,7 +190,7 @@ def run_evaluation(router: ProviderRouter, idea_text: str,
     if dis:
         st.send("ceo", "all", "disagreement", {"items": dis})
     st.score = score_idea({r.manager: r.ratings for r in st.reports},
-                          [e for r in st.reports for e in r.evidence],
+                          _evidence(st.reports, findings),
                           [v for r in st.reports for v in r.veto_reasons])
     st.status = "awaiting_ceo"
     ceo_decide(ceo_router or router, st)
@@ -184,7 +200,7 @@ def run_evaluation(router: ProviderRouter, idea_text: str,
 def state_to_dict(st: ProjectState) -> dict:
     s = st.score
     return {
-        "idea_text": st.idea_text, "status": st.status,
+        "idea_text": st.idea_text, "status": st.status, "research": st.research,
         "manager_status": st.manager_status, "manager_errors": st.manager_errors,
         "messages": [m.__dict__ for m in st.messages], "decisions": st.decisions,
         "score": None if s is None else {

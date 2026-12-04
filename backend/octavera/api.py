@@ -109,3 +109,48 @@ def evaluate(body: LiveScoreIn) -> dict:
     out = state_to_dict(run_evaluation(router, body.idea_text, ceo_router))
     out["usage"] = router.usage_log + (ceo_router.usage_log if ceo_router else [])
     return out
+
+
+@app.get("/api/v1/research/sources")
+def research_sources() -> dict:
+    from .research import ALL_CONNECTORS, UNAVAILABLE_SOURCES
+    return {"enabled_by_default": ["github", "pubdev", "npm", "stackoverflow"],
+            "available": sorted(ALL_CONNECTORS), "unavailable": UNAVAILABLE_SOURCES}
+
+
+@app.get("/api/v1/research")
+def research(q: str) -> dict:
+    """Real public-source research for generic keywords. No AI. Every finding
+    has its URL and retrieval time; failing sources are listed in errors."""
+    from .research import ConnectorError, ResearchRunner, default_connectors, http_fetcher
+    try:
+        findings, errors = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ))).run(q)
+    except (ConnectorError, ValueError) as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    return {"query": q, "findings": [f.__dict__ for f in findings], "errors": errors}
+
+
+class DiscoverIn(BaseModel):
+    category: str
+    count: int = Field(default=3, ge=1, le=5)
+
+
+@app.post("/api/v1/discover", status_code=200)
+def discover(body: DiscoverIn) -> dict:
+    """M3: Innovation manager proposes ideas, code researches and the 8 managers
+    evaluate each. 503 without provider keys."""
+    from .discovery import CATEGORIES, IdeaStore
+    from .pipeline import discover_and_evaluate
+    from .providers import AllProvidersUnavailable, build_ceo_router_from_env, build_router_from_env
+    from .research import ResearchRunner, default_connectors, http_fetcher
+    if body.category not in CATEGORIES:
+        raise HTTPException(status_code=422, detail=f"category must be one of {list(CATEGORIES)}")
+    router = build_router_from_env(dict(os.environ))
+    if router is None:
+        raise HTTPException(status_code=503, detail="live AI not configured")
+    runner = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ)))
+    store = IdeaStore(os.environ.get("OCTAVERA_IDEA_STORE", "ideas.json"))
+    try:
+        return discover_and_evaluate(router, build_ceo_router_from_env(dict(os.environ)), runner, store, body.category, body.count)
+    except AllProvidersUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from None
