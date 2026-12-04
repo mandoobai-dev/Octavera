@@ -92,3 +92,20 @@ def score_live(body: LiveScoreIn) -> dict:
                              "veto_reasons": list(r.veto_reasons)} for r in reports],
         "usage": router.usage_log,
     }
+
+
+@app.post("/api/v1/evaluate", status_code=200)
+def evaluate(body: LiveScoreIn) -> dict:
+    """M2: full collaboration run (7 managers, disagreement check, CEO decision).
+    503 when no provider is configured; blocked/pending states are reported, never faked."""
+    from .collaboration import run_evaluation, state_to_dict
+    from .providers import build_router_from_env
+
+    router = build_router_from_env(dict(os.environ))
+    if router is None:
+        raise HTTPException(status_code=503, detail="live AI not configured: set GEMINI_API_KEY/GEMINI_MODEL or OLLAMA_MODEL")
+    from .providers import build_ceo_router_from_env
+    ceo_router = build_ceo_router_from_env(dict(os.environ))
+    out = state_to_dict(run_evaluation(router, body.idea_text, ceo_router))
+    out["usage"] = router.usage_log + (ceo_router.usage_log if ceo_router else [])
+    return out
