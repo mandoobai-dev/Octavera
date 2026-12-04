@@ -12,7 +12,7 @@ import re
 from .planning import ALLOWED_DEPS
 from .providers.base import AllProvidersUnavailable, ProviderError, ProviderRequest, ProviderRouter
 
-DEP_VERSIONS = {"shared_preferences": "^2.2.0", "intl": "^0.19.0", "uuid": "^4.0.0", "path_provider": "^2.1.0"}
+DEP_VERSIONS = {"flame": "1.38.2", "shared_preferences": "^2.2.0", "intl": "^0.19.0", "uuid": "^4.0.0", "path_provider": "^2.1.0"}
 FORBIDDEN = ("dart:io", "dart:html", "package:http", "dio", "http://", "https://", "Platform.", "api_key", "apiKey", "secret", "password")
 
 
@@ -244,6 +244,9 @@ def gen_screen(router: ProviderRouter, plan: dict, screen: dict, pkg: str) -> st
 
 def generate_project(router: ProviderRouter, plan: dict) -> dict[str, str]:
     """Return {relative path: file text} for the whole project."""
+    if plan.get("category") == "game":
+        from .gamegen import generate_game_project
+        return generate_game_project(router, plan)
     pkg = snake(plan["name"])
     files: dict[str, str] = {
         "pubspec.yaml": gen_pubspec(pkg, plan),
@@ -284,16 +287,27 @@ Current source:
 {src}"""
 
 
-def repair_files(router: ProviderRouter, plan: dict, files: dict[str, str], analyzer_text: str) -> list[str]:
+def _merge(a: dict[str, list[str]], b: dict[str, list[str]] | None) -> dict[str, list[str]]:
+    out = {k: list(v) for k, v in a.items()}
+    for k, v in (b or {}).items():
+        out.setdefault(k, []).extend(v)
+    return out
+
+
+def repair_files(router: ProviderRouter, plan: dict, files: dict[str, str], analyzer_text: str,
+                 extra_errors: dict[str, list[str]] | None = None) -> list[str]:
     """One repair round. Rewrites each screen file that has analyzer errors and
     passes the corrected source through the same validator. Returns the paths
     it changed. A file whose repair is rejected is left unchanged (and will
     show up as an error again in the next analysis)."""
+    if plan.get("category") == "game":
+        from .gamegen import repair_game_files
+        return repair_game_files(router, plan, files, analyzer_text, extra_errors)
     pkg = snake(plan["name"])
     deps = plan["architecture"]["dependencies"]
     extra = "".join(f", package:{d}/{d}.dart" for d in deps if d != "shared_preferences")
     changed = []
-    for path, errs in parse_analyzer_errors(analyzer_text).items():
+    for path, errs in _merge(parse_analyzer_errors(analyzer_text), extra_errors).items():
         if path not in files or not path.startswith("lib/screens/"):
             continue
         cls = pascal(path.split("/")[-1].removesuffix("_screen.dart")) + "Screen"

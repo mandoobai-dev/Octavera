@@ -145,12 +145,29 @@ _I = {
                      '"dependencies": ["shared_preferences"], "notes": "<short architecture note>"}}\n'
                      'Context: {ctx}'),
 }
-_MANAGER = {"prd": "business", "stories": "business", "screens": "creative", "architecture": "cto"}
+_I["game"] = ('{base}\nThis app is a small 2D game for Android (Flutter + Flame, offline, no images or sound files, shapes only). '
+              'Design the game. mechanic is one of: {mechanics}. controls is one of: {controls}. Keep it simple enough to build in 300 lines.\n'
+              '{{"mechanic": "dodge", "controls": "drag_horizontal", "goal": "<one sentence>", "scoring": "<one sentence>", '
+              '"lose_condition": "<one sentence>", "entities": ["player ...", "obstacle ..."], "rules_text": "<2 sentences shown to the player on the menu>"}}\n'
+              'Context: {ctx}')
+_MANAGER = {"prd": "business", "stories": "business", "screens": "creative", "architecture": "cto", "game": "creative"}
 _VALID = {"prd": validate_prd, "stories": validate_stories, "screens": validate_screens, "architecture": validate_architecture}
 
 
+def _validate_game(d: dict) -> dict:
+    from .gamegen import GameSpecError, validate_game_spec
+    try:
+        return validate_game_spec(d)
+    except GameSpecError as e:
+        raise PlanError(str(e)) from None
+
+
+_VALID["game"] = _validate_game
+
+
 def _step(router: ProviderRouter, key: str, idea_text: str, ctx: str):
-    instruction = _I[key].format(base=_BASE, ctx=ctx[:1500])
+    from .knowledge import CONTROLS, MECHANICS
+    instruction = _I[key].format(base=_BASE, ctx=ctx[:1500], mechanics=", ".join(MECHANICS), controls=", ".join(CONTROLS))
     err: Exception | None = None
     for _ in range(3):
         try:
@@ -163,11 +180,43 @@ def _step(router: ProviderRouter, key: str, idea_text: str, ctx: str):
     raise PlanError(f"{key}: {err}")
 
 
+GAME_SCREENS = [
+    {"id": "menu", "name": "Menu", "purpose": "Shows the title, how to play, the best score and a Play button.",
+     "elements": ["title", "rules text", "best score", "Play button"], "navigates_to": ["game"]},
+    {"id": "game", "name": "Game", "purpose": "The playable game with a game over panel, restart and high score.",
+     "elements": ["game canvas", "score", "game over panel", "Play again button"], "navigates_to": []},
+]
+
+
+def is_game_idea(idea: dict, router: ProviderRouter, text: str) -> bool:
+    """Games are chosen by the discovery category when known, otherwise by a real AI classification step."""
+    cat = idea.get("category")
+    if cat == "simple_game":
+        return True
+    if cat:
+        return False
+    instr = ('Answer with JSON only: {"category": "game"} if this Android app idea is a playable 2D game, otherwise {"category": "app"}.')
+    try:
+        resp = router.generate(ProviderRequest(manager="creative", idea_text=text[:900], instruction=instr, max_output_tokens=200))
+        return _json(resp.text).get("category") == "game"
+    except (ProviderError, AllProvidersUnavailable):
+        return False
+
+
 def plan_project(router: ProviderRouter, idea: dict) -> dict:
-    """Steps 1-4. `idea` is a validated idea from discovery (generic text only)."""
+    """Steps 1-4. `idea` is a validated idea from discovery (generic text only).
+    Games get a validated game block and a fixed menu+game screen pair; every
+    other app gets screens and data models from the AI as before."""
     text = f"{idea['name']}: {idea['description']} Problem: {idea['problem']} Audience: {idea['audience']} Features: {'; '.join(idea['features'])}"
+    game = is_game_idea(idea, router, text)
     prd = _step(router, "prd", text, "")
     stories = _step(router, "stories", text, json.dumps(prd["functional_requirements"]))
+    if game:
+        spec = _step(router, "game", text, json.dumps({"requirements": prd["functional_requirements"]}))
+        arch = {"state_management": "setState", "storage": "shared_preferences (high score only, offline)", "data_models": [],
+                "dependencies": ["flame", "shared_preferences"], "notes": "Flame game with a pure Dart rules file."}
+        return {"idea_id": idea.get("id"), "name": idea["name"], "category": "game", "prd": prd, "user_stories": stories,
+                "screens": GAME_SCREENS, "architecture": arch, "game": spec}
     screens = _step(router, "screens", text, json.dumps({"requirements": prd["functional_requirements"], "stories": [s["i_want"] for s in stories]}))
     arch = _step(router, "architecture", text, json.dumps({"requirements": prd["functional_requirements"], "screens": [s["name"] for s in screens]}))
-    return {"idea_id": idea.get("id"), "name": idea["name"], "prd": prd, "user_stories": stories, "screens": screens, "architecture": arch}
+    return {"idea_id": idea.get("id"), "name": idea["name"], "category": "app", "prd": prd, "user_stories": stories, "screens": screens, "architecture": arch}
