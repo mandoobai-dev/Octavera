@@ -1,0 +1,93 @@
+name: Generate and build APK
+
+# Manual only. Two jobs on purpose:
+# 1) generate: has the provider keys, writes the plan and the Flutter source.
+#    It runs analyze and the repair loop only.
+# 2) build: gets NO secrets. It runs the generated code (flutter test and the
+#    Gradle build) in a fresh VM, so untrusted generated code never sees a key.
+# The APK is uploaded only if it passed validation (see scripts/finalize_build.py).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: python scripts/plan_trial.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - run: rm -rf generated_project/*/build generated_project/*/.dart_tool
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-source
+          path: |
+            plan.json
+            generated_project
+  build:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: generated-source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build the generated project
+        run: |
+          set -u
+          cd generated_project/*/
+          NAME=$(basename "$PWD")
+          flutter create --platforms=android --org com.octavera.generated --project-name "$NAME" . > ../../create.txt 2>&1 || true
+          flutter pub get > ../../pubget.txt 2>&1 || true
+          (flutter analyze > ../../analyze.txt 2>&1) || true
+          (flutter test > ../../test.txt 2>&1) || true
+          BUILD_OK=0
+          (flutter build apk --release > ../../build.txt 2>&1) && BUILD_OK=1
+          echo "$BUILD_OK" > ../../build_ok.txt
+          SIGN="signature not verified"
+          APKSIGNER=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | tail -1)
+          if [ -n "$APKSIGNER" ] && [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > ../../apksigner.txt 2>&1 && SIGN="signed with the Flutter debug key (installable, not for store)"
+          fi
+          echo "$SIGN" > ../../signing.txt
+      - name: Validate and write the build report
+        run: |
+          D=$(ls -d generated_project/*/)
+          python scripts/finalize_build.py "$D" plan.json analyze.txt test.txt "$(cat build_ok.txt)" "$(cat signing.txt)" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-result
+          path: |
+            out
+            analyze.txt
+            test.txt
+            build.txt
+            create.txt
+            pubget.txt
+            apksigner.txt
+          if-no-files-found: ignore
