@@ -156,7 +156,8 @@ Storage API (import 'package:{pkg}/store.dart'): AppStore.instance.list(String m
 AppStore.instance.saveAll(String model, List<Map<String,dynamic>> items). Models and fields: {models}.
 Each item map has an 'id' (String) you create yourself from DateTime.now().microsecondsSinceEpoch.toString().
 Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
-Forbidden: network, files, platform channels, URLs, API keys. Handle empty and loading states.
+Forbidden: network, files, directories, platform channels, URLs, API keys (use only AppStore for data; export by showing text in a dialog).
+Import only what you actually use (unused imports are errors in review). Handle empty and loading states.
 Answer with the Dart source only, no markdown fences, no explanation."""
 
 
@@ -176,6 +177,8 @@ def validate_screen(src: str, cls: str, pkg: str, deps: list[str]) -> str:
     for imp in re.findall(r"import\s+['\"]([^'\"]+)['\"]", code):
         if imp not in allowed and not imp.startswith(f"package:{pkg}/models/"):
             raise GenerationError(f"import not allowed: {imp}")
+    if re.search(r"\b(File|Directory|Process|Socket|HttpClient)\s*\(", code):
+        raise GenerationError("file, process or network classes are not allowed")
     for a, b in ("()", "{}", "[]"):
         if code.count(a) != code.count(b):
             raise GenerationError(f"unbalanced {a}{b}")
@@ -217,3 +220,50 @@ def generate_project(router: ProviderRouter, plan: dict) -> dict[str, str]:
     for s in plan["screens"]:
         files[f"lib/screens/{s['id']}_screen.dart"] = gen_screen(router, plan, s, pkg)
     return files
+
+
+# ----------------------------- analyzer repair loop ------------------------
+
+_ERR = re.compile(r"^\s*error\s+\u2022\s+(.*?)\s+\u2022\s+(lib/[^:\s]+):(\d+):(\d+)", re.M)
+
+
+def parse_analyzer_errors(text: str) -> dict[str, list[str]]:
+    """flutter analyze output -> {file: ["line N: message", ...]} (errors only)."""
+    out: dict[str, list[str]] = {}
+    for msg, path, line, _ in _ERR.findall(text):
+        out.setdefault(path, []).append(f"line {line}: {msg}")
+    return out
+
+
+_REPAIR = """You are the Development Director. This Flutter screen file failed `flutter analyze`.
+Fix ONLY these errors and keep the behaviour. Same class and constructor. No dart:io, no File or Directory.
+Allowed imports only: package:flutter/material.dart, dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/models/<file>.dart{extra}.
+Import only what you use. Answer with the full corrected Dart source only, no markdown.
+Errors:
+{errors}
+Current source:
+{src}"""
+
+
+def repair_files(router: ProviderRouter, plan: dict, files: dict[str, str], analyzer_text: str) -> list[str]:
+    """One repair round. Rewrites each screen file that has analyzer errors and
+    passes the corrected source through the same validator. Returns the paths
+    it changed. A file whose repair is rejected is left unchanged (and will
+    show up as an error again in the next analysis)."""
+    pkg = snake(plan["name"])
+    deps = plan["architecture"]["dependencies"]
+    extra = "".join(f", package:{d}/{d}.dart" for d in deps if d != "shared_preferences")
+    changed = []
+    for path, errs in parse_analyzer_errors(analyzer_text).items():
+        if path not in files or not path.startswith("lib/screens/"):
+            continue
+        cls = pascal(path.split("/")[-1].removesuffix("_screen.dart")) + "Screen"
+        instr = _REPAIR.format(pkg=pkg, extra=extra, errors="\n".join(errs[:15]), src=files[path])
+        try:
+            resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: repair {path}"[:900],
+                                                   instruction=instr, max_output_tokens=6000))
+            files[path] = validate_screen(resp.text, cls, pkg, deps)
+            changed.append(path)
+        except (GenerationError, ProviderError, AllProvidersUnavailable):
+            continue
+    return changed
