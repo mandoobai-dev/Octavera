@@ -183,6 +183,15 @@ Import only what you actually use (unused imports are errors in review). Handle 
 Answer with the Dart source only, no markdown fences, no explanation."""
 
 
+def _strip_dart_literals(code: str) -> str:
+    """Remove comments and string literals so brackets inside text (for example a ':)' label) are not counted."""
+    code = re.sub(r"//[^\n]*", "", code)
+    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+    code = re.sub(r"'''.*?'''|\"\"\".*?\"\"\"", "''", code, flags=re.S)
+    code = re.sub(r"'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"", "''", code)
+    return code
+
+
 def validate_screen(src: str, cls: str, pkg: str, deps: list[str]) -> str:
     code = src.strip()
     code = re.sub(r"^```(?:dart)?\s*", "", code)
@@ -201,8 +210,9 @@ def validate_screen(src: str, cls: str, pkg: str, deps: list[str]) -> str:
             raise GenerationError(f"import not allowed: {imp}")
     if re.search(r"\b(File|Directory|Process|Socket|HttpClient)\s*\(", code):
         raise GenerationError("file, process or network classes are not allowed")
+    bare = _strip_dart_literals(code)
     for a, b in ("()", "{}", "[]"):
-        if code.count(a) != code.count(b):
+        if bare.count(a) != bare.count(b):
             raise GenerationError(f"unbalanced {a}{b}")
     return code + "\n"
 
@@ -215,13 +225,19 @@ def gen_screen(router: ProviderRouter, plan: dict, screen: dict, pkg: str) -> st
     instr = _SCREEN_INSTR.format(cls=cls, name=screen["name"], purpose=screen["purpose"], elements="; ".join(screen["elements"]),
                                  nav=", ".join(screen["navigates_to"]) or "none", pkg=pkg, models=models, extra=extra)
     err: Exception | None = None
-    for _ in range(2):
+    last_text = ""
+    for _ in range(3):
         try:
             resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: {plan['prd']['summary']}"[:900],
                                                    instruction=instr, max_output_tokens=6000))
+            last_text = resp.text
             return validate_screen(resp.text, cls, pkg, deps)
         except (GenerationError, ProviderError, AllProvidersUnavailable) as e:
             err = e
+            if last_text:
+                import sys
+                print(f"::group::rejected {screen['id']} ({e})\n{last_text}\n::endgroup::", file=sys.stderr)
+                last_text = ""
             instr += f"\nYour previous answer was rejected ({e}). Fix it. Dart source only."
     raise GenerationError(f"screen {screen['id']}: {err}")
 
