@@ -60,3 +60,9 @@ def test_report_success_only_when_everything_passes(tmp_path):
         r = build_report(**{**ok, **patch})
         assert r["success"] is False and r["failure_reasons"]
     assert "SUCCESS" in report_markdown(build_report(**ok))
+
+
+def test_parse_test_summary_github_reporter():
+    from octavera.builder import parse_test_summary
+    r = parse_test_summary("::group::x\n\U0001F389 4 tests passed.\n")
+    assert r["ran"] and r["passed"] == 4 and r["failed"] == 0
