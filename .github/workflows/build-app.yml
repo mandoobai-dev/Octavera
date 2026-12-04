@@ -1,0 +1,90 @@
+name: Build Octavera app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - ".github/workflows/build-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android scaffold (keeps our Dart sources)
+        run: |
+          mkdir -p /tmp/keep
+          cp -r lib test pubspec.yaml analysis_options.yaml assets /tmp/keep/
+          flutter create --platforms=android --project-name octavera --org dev.mandoobai .
+          cp -r /tmp/keep/lib/. lib/
+          cp -r /tmp/keep/test/. test/
+          cp /tmp/keep/pubspec.yaml /tmp/keep/analysis_options.yaml .
+          cp -r /tmp/keep/assets .
+
+      - name: Set minSdk 28 (owner decision Dec 4; targetSdk stays Flutter default 36)
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 28/' android/app/build.gradle.kts
+          else
+            sed -i 's/minSdk flutter.minSdkVersion/minSdk 28/' android/app/build.gradle
+          fi
+
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+
+      - name: Validate artifacts and write build report
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -s "$APK"
+          test -s "$AAB"
+          unzip -tq "$APK"
+          unzip -l "$APK" | grep -q AndroidManifest.xml
+          unzip -tq "$AAB"
+          mkdir -p ../out
+          cp "$APK" ../out/octavera-release.apk
+          cp "$AAB" ../out/octavera-release.aab
+          cd ../out
+          sha256sum octavera-release.apk > octavera-release.apk.sha256
+          sha256sum octavera-release.aab > octavera-release.aab.sha256
+          {
+            echo "App: octavera (package dev.mandoobai.octavera)"
+            echo "Version: 0.1.0"
+            echo "Built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Commit: $GITHUB_SHA"
+            echo "APK size bytes: $(stat -c %s octavera-release.apk)"
+            echo "APK SHA-256: $(cut -d' ' -f1 octavera-release.apk.sha256)"
+            echo "AAB size bytes: $(stat -c %s octavera-release.aab)"
+            echo "AAB SHA-256: $(cut -d' ' -f1 octavera-release.aab.sha256)"
+            echo "Signing: debug key (Flutter default). Store upload needs a real upload key later."
+            echo "Steps passed: pub get, analyze, test, build apk, build appbundle, zip integrity"
+          } | tee build_report.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: octavera-app
+          path: out/
+          if-no-files-found: error
