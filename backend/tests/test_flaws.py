@@ -3,7 +3,7 @@ from octavera.planning import GAME_SCREENS
 
 APP = {"name": "Habit X", "category": "app",
        "screens": [{"id": "home"}, {"id": "stats"}],
-       "architecture": {"data_models": [{"name": "habit"}, {"name": "log_entry"}], "dependencies": ["shared_preferences"]}}
+       "architecture": {"data_models": [{"name": "Habit"}, {"name": "LogEntry"}], "dependencies": ["shared_preferences"]}}
 
 
 def files(**kw):
