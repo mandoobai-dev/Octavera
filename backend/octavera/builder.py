@@ -54,6 +54,11 @@ def parse_test_summary(text: str) -> dict:
     clean = re.sub(r"\x1b\[[0-9;]*m", "", text)
     m = re.findall(r"\+(\d+)(?: ~(\d+))?(?: -(\d+))?: ", clean)
     if not m:
+        # GitHub Actions reporter: "N tests passed." / "N tests passed, M failed."
+        g = re.search(r"(\d+) tests? passed(?:, (\d+) failed)?", clean)
+        if g:
+            return {"passed": int(g.group(1)), "failed": int(g.group(2) or 0), "ran": True,
+                    "all_passed": not g.group(2)}
         return {"passed": 0, "failed": 0, "ran": False}
     passed, _skipped, failed = m[-1]
     return {"passed": int(passed), "failed": int(failed or 0), "ran": True,
