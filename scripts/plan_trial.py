@@ -28,7 +28,7 @@ def improve_version(router, plan, files, root, write) -> None:
     shutil.copytree(root, base_root, ignore=shutil.ignore_patterns("build", ".dart_tool"))
     baseline = dict(files)
     out = subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout
-    notes = "\n".join(l.strip()[:160] for l in out.splitlines() if " • " in l)[:1500]
+    notes = "\n".join(l.strip()[:160] for l in out.splitlines() if " • " in l and l.strip().startswith("error"))[:800]
     notes += "\n" + flaw_report(find_flaws(plan, files))
     items = propose(router, plan, files, notes)
     new, log = apply_improvements(router, plan, files, pkg, items)
