@@ -23,6 +23,11 @@ class QuotaExceeded(ProviderError):
     pass
 
 
+class RateLimited(ProviderError):
+    """The provider answered 429 (rate or quota). Move down the chain; retrying
+    the same provider immediately is what gets accounts flagged."""
+
+
 class OutboundRejected(ValueError):
     """The text is not allowed to leave the system."""
 
@@ -139,9 +144,9 @@ class ProviderRouter:
                                            "chars_sent": len(request.idea_text),
                                            "tokens": resp.input_tokens + resp.output_tokens})
                     return resp
-                except QuotaExceeded as e:
+                except (QuotaExceeded, RateLimited) as e:
                     failures[p.name] = str(e)
-                    break  # no point retrying a quota
+                    break  # no point retrying a quota or a 429: move down the chain
                 except ProviderError as e:
                     failures[p.name] = str(e)
                     if attempt + 1 < attempts:
