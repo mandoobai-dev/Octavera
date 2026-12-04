@@ -78,12 +78,21 @@ jobs:
         run: |
           D=$(ls -d generated_project/*/)
           python scripts/finalize_build.py "$D" plan.json analyze.txt test.txt "$(cat build_ok.txt)" "$(cat signing.txt)" || true
+      - name: Package the source ZIP and register the version
+        run: |
+          D=$(ls -d generated_project/*/)
+          python scripts/package_build.py "$D" test.txt | tee package.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: build-result
           path: |
-            out
+            out/*.apk
+            out/*.zip
+            out/*.md
+            out/*.json
+            out/versions/*/index.json
+            package.txt
             analyze.txt
             test.txt
             build.txt
