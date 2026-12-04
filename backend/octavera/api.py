@@ -1,0 +1,94 @@
+"""FastAPI app, Milestone 1: read-only metadata and deterministic scoring.
+No AI calls, no database, no authentication yet (documented limitation in
+docs/ARCHITECTURE.md; auth arrives with the database in Milestone 2)."""
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+import os
+
+from fastapi import FastAPI, HTTPException
+
+from . import __version__
+from .managers import MANAGERS
+from .scoring import BANDS, CRITERIA, VETO_REASONS, Evidence, ScoringError, score_idea
+
+app = FastAPI(title="Octavera", version=__version__)
+
+
+class EvidenceIn(BaseModel):
+    criterion: str
+    kind: Literal["verified", "assumption"]
+    source_domain: str = ""
+    url: str = ""
+    retrieved_on: date | None = None
+    excerpt: str = ""
+
+
+class ScoreIn(BaseModel):
+    manager_ratings: dict[str, dict[str, float]] = Field(min_length=1)
+    evidence: list[EvidenceIn] = []
+    veto_reasons: list[str] = []
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "version": __version__}
+
+
+@app.get("/api/v1/criteria")
+def criteria() -> list[dict]:
+    return [{"key": k, "weight": w} for k, w in CRITERIA]
+
+
+@app.get("/api/v1/managers")
+def managers() -> list[dict]:
+    return [m.__dict__ for m in MANAGERS]
+
+
+@app.post("/api/v1/score")
+def score(body: ScoreIn) -> dict:
+    try:
+        r = score_idea(body.manager_ratings, [Evidence(**e.model_dump()) for e in body.evidence], body.veto_reasons)
+    except ScoringError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    return {
+        "overall": r.overall, "band": r.band, "band_label": BANDS[r.band],
+        "points": r.points, "combined_ratings": r.combined_ratings,
+        "evidence_confidence": r.evidence_confidence, "veto_reasons": list(r.veto_reasons),
+        "strengths": list(r.strengths), "weaknesses": list(r.weaknesses), "notes": list(r.notes),
+        "veto_reason_options": list(VETO_REASONS),
+    }
+
+
+class LiveScoreIn(BaseModel):
+    idea_text: str = Field(min_length=3, max_length=2000)  # generic idea text only
+
+
+@app.post("/api/v1/score/live", status_code=200)
+def score_live(body: LiveScoreIn) -> dict:
+    """Live mode: the 7 rating managers produce ratings through the configured
+    providers; deterministic code computes the score. 503 when no provider is
+    configured (no key) or all fail - never a fabricated answer."""
+    from .orchestrator import run_live_scoring
+    from .providers import AllProvidersUnavailable, build_router_from_env
+
+    router = build_router_from_env(dict(os.environ))
+    if router is None:
+        raise HTTPException(status_code=503, detail="live AI not configured: set GEMINI_API_KEY/GEMINI_MODEL or OLLAMA_MODEL")
+    try:
+        result, reports = run_live_scoring(router, body.idea_text)
+    except AllProvidersUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from None
+    return {
+        "overall": result.overall, "band": result.band, "band_label": BANDS[result.band],
+        "points": result.points, "combined_ratings": result.combined_ratings,
+        "evidence_confidence": result.evidence_confidence, "veto_reasons": list(result.veto_reasons),
+        "strengths": list(result.strengths), "weaknesses": list(result.weaknesses),
+        "manager_reports": [{"manager": r.manager, "ratings": dict(r.ratings),
+                             "veto_reasons": list(r.veto_reasons)} for r in reports],
+        "usage": router.usage_log,
+    }
