@@ -22,7 +22,9 @@ class PlanError(ValueError):
 
 
 def _json(text: str) -> dict:
-    t = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
+    t = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    if not t.startswith("{") and "{" in t and "}" in t:  # prose around the JSON object
+        t = t[t.index("{"):t.rindex("}") + 1]
     try:
         d = json.loads(t)
     except ValueError:
@@ -150,14 +152,14 @@ _VALID = {"prd": validate_prd, "stories": validate_stories, "screens": validate_
 def _step(router: ProviderRouter, key: str, idea_text: str, ctx: str):
     instruction = _I[key].format(base=_BASE, ctx=ctx[:1500])
     err: Exception | None = None
-    for _ in range(2):
+    for _ in range(3):
         try:
             resp = router.generate(ProviderRequest(manager=_MANAGER[key], idea_text=idea_text[:900],
-                                                   instruction=instruction, max_output_tokens=3000))
+                                                   instruction=instruction, max_output_tokens=6000))
             return _VALID[key](_json(resp.text))
         except (PlanError, ProviderError, AllProvidersUnavailable) as e:
             err = e
-            instruction += "\nYour previous answer was invalid. JSON only, exactly the schema above."
+            instruction += f"\nYour previous answer was invalid ({e}). JSON only, compact, exactly the schema above."
     raise PlanError(f"{key}: {err}")
 
 
