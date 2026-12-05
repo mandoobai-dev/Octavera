@@ -90,6 +90,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
     final builds = widget.builds ?? BackendBuilds(baseUrl: _url.text.trim());
     try {
       await builds.start(idea);
+      BuildsEvents.buildStarted(idea['name'] as String? ?? '');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildStartQueued)));
       }

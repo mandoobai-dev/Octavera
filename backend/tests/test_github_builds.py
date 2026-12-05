@@ -233,3 +233,58 @@ def test_api_unknown_build_404(monkeypatch, tmp_path):
     c = api_client(monkeypatch, tmp_path, [])
     assert c.get("/api/v1/builds/nope").status_code == 404
     assert c.get("/api/v1/builds/latest").status_code == 404
+
+
+def test_default_fetcher_strips_token_on_redirect():
+    """The CDN must never see the GitHub token (the 401 download bug)."""
+    import io as _io
+    import urllib.error
+    from octavera.github_builds import _default_fetcher
+
+    seen = []
+
+    class FakeOpener:
+        def open(self, req, timeout=0):
+            seen.append(dict(req.headers))
+            if len(seen) == 1:
+                raise urllib.error.HTTPError(
+                    req.full_url, 302, "Found",
+                    {"Location": "https://cdn.example/signed"}, None)
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        @property
+        def status(self):
+            return 200
+
+        def read(self):
+            return b"apk-bytes"
+
+    status, data = _default_fetcher(
+        "GET", "https://api.github.com/repos/x/y/actions/artifacts/1/zip",
+        {"Authorization": "Bearer tok"}, None, opener=FakeOpener())
+    assert status == 200 and data == b"apk-bytes"
+    assert seen[0].get("Authorization") == "Bearer tok"
+    assert "Authorization" not in seen[1]
+
+
+def test_failed_step_gives_plain_reason(tmp_path):
+    b = builds(tmp_path, [
+        ("GET", "/actions/runs/777", 200, dict(RUN, conclusion="failure")),
+        ("GET", "/actions/runs/777/jobs", 200, {"jobs": [{"steps": [
+            {"name": "Fail when the generated app did not compile", "conclusion": "failure"}]}]}),
+    ])
+    b.store.parent.mkdir(parents=True, exist_ok=True)
+    b._save([{"id": "b1", "idea_name": "X", "dispatched_at": 0.0, "run_id": 777,
+              "run_url": None, "stage": "building", "detail": "", "artifact_id": None,
+              "apk_name": None, "sha256": None}])
+    st = b.status("b1")
+    assert st["stage"] == "failed"
+    assert st["detail"] == ("the generated app did not compile; the build report "
+                            "in the ZIP has the details")
+    assert "failed at step" not in st["detail"]

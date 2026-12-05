@@ -2,7 +2,33 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../config.dart';
+
+/// App-wide signal that build state changed, so the Builds screen (which an
+/// IndexedStack keeps alive in the background) resets its stale live card and
+/// refetches instead of showing the previous run as if it were the new one.
+class BuildsEvents {
+  BuildsEvents._();
+
+  static final ValueNotifier<int> version = ValueNotifier<int>(0);
+
+  /// True only for the listener run right after [buildStarted]: the live card
+  /// shows a local "starting" placeholder until the backend answers.
+  static bool startedNew = false;
+
+  static void buildStarted(String ideaName) {
+    startedNew = true;
+    lastIdeaName = ideaName;
+    version.value++;
+  }
+
+  /// Plain refetch (tab opened again, app resumed): keep the current card.
+  static void refreshRequested() => version.value++;
+
+  static String lastIdeaName = '';
+}
 
 /// Thin client for the backend's real Start build endpoints (M8).
 ///

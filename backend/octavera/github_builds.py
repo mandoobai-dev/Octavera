@@ -67,17 +67,32 @@ def validate_idea(idea: object) -> dict:
     return idea
 
 
-def _default_fetcher(method: str, url: str, headers: dict, body: bytes | None) -> tuple[int, bytes]:
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not auto-follow redirects: urllib would copy the Authorization
+    header onto the signed CDN URL and the CDN answers 401 (the download
+    bug from the Focus Sprints build)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def _default_fetcher(method: str, url: str, headers: dict, body: bytes | None,
+                     opener=None) -> tuple[int, bytes]:
     """urllib fetcher. Sends Authorization only to api.github.com; artifact
-    downloads redirect to a signed CDN URL which must not see the token."""
-    current, hops, auth = url, 0, headers.get("Authorization")
+    downloads redirect to a signed CDN URL which must not see the token.
+    Redirects are followed manually so the header is really stripped."""
+    open_ = (opener or _opener).open
+    current, hops = url, 0
     while True:
         h = dict(headers)
         if not current.startswith("https://api.github.com/"):
             h.pop("Authorization", None)
         req = urllib.request.Request(current, data=body, headers=h, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=60) as res:
+            with open_(req, timeout=60) as res:
                 return res.status, res.read()
         except urllib.error.HTTPError as e:
             if e.status in (301, 302, 303, 307, 308) and hops < 5:
@@ -302,8 +317,18 @@ class GitHubBuilds:
         for j in jobs.get("jobs", []):
             for st in j.get("steps", []):
                 if st.get("conclusion") == "failure":
-                    return f"failed at step: {st.get('name', 'unknown')}"
+                    return self._plain_failure(st.get("name") or "unknown")
         return None
+
+    _KNOWN_FAILURES = {
+        "Fail when the generated app did not compile":
+            "the generated app did not compile; the build report in the ZIP has the details",
+        "Plan and generate the app":
+            "the AI managers failed while planning or generating the app",
+    }
+
+    def _plain_failure(self, step_name: str) -> str:
+        return self._KNOWN_FAILURES.get(step_name, f"failed at step: {step_name}")
 
     def _public(self, rec: dict) -> dict:
         return {k: rec[k] for k in ("id", "idea_name", "stage", "detail", "run_url", "sha256", "apk_name")} \

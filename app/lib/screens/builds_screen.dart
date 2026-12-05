@@ -41,7 +41,7 @@ class BuildsScreen extends StatefulWidget {
   State<BuildsScreen> createState() => _BuildsScreenState();
 }
 
-class _BuildsScreenState extends State<BuildsScreen> {
+class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver {
   late int _tab = widget.initialTab;
   late int _progressTab = widget.initialProgressTab;
   late final Future<Map<String, dynamic>> _planFuture = _plan();
@@ -54,11 +54,37 @@ class _BuildsScreenState extends State<BuildsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    BuildsEvents.version.addListener(_onBuildsEvent);
+    _refreshLive();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshLive();
+  }
+
+  void _onBuildsEvent() {
+    if (!mounted) return;
+    if (BuildsEvents.startedNew) {
+      BuildsEvents.startedNew = false;
+      // Reset the stale card immediately: a new build was just started, so the
+      // old done/failed card must not pretend to be this run.
+      setState(() {
+        _live = {
+          'stage': 'queued',
+          'idea': {'name': BuildsEvents.lastIdeaName},
+          'active': true,
+        };
+      });
+    }
     _refreshLive();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    BuildsEvents.version.removeListener(_onBuildsEvent);
     _poll?.cancel();
     super.dispose();
   }
@@ -115,6 +141,7 @@ class _BuildsScreenState extends State<BuildsScreen> {
     final ideaFile = 'idea_${appName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}.json';
     try {
       await builds.startFromFile(ideaFile);
+      BuildsEvents.buildStarted(appName);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildStartQueued)));
       await _refreshLive();
     } on BuildException catch (e) {

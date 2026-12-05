@@ -103,7 +103,12 @@ class _HomeShellState extends State<HomeShell> {
       body: GlowBackground(child: SafeArea(child: IndexedStack(index: _index, children: pages))),
       bottomNavigationBar: AppNavBar(
         index: _index,
-        onTap: (i) => setState(() => _index = i),
+        onTap: (i) {
+          setState(() => _index = i);
+          // The IndexedStack keeps BuildsScreen alive, so its live card never
+          // re-fetches on its own; ask for a fresh read when the tab opens.
+          if (i == 3) BuildsEvents.refreshRequested();
+        },
         labels: [s.navHome, s.navIdeas, s.navManagers, s.navBuilds, s.navApps],
         icons: const [Icons.home_outlined, Icons.lightbulb_outline, Icons.groups_outlined, Icons.build_outlined, Icons.apps_outlined],
       ),

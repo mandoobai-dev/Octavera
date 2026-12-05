@@ -229,4 +229,38 @@ void main() {
     final idea = result['idea'] as Map<String, dynamic>;
     expect(jsonDecode(jsonEncode({'idea': idea}))['idea']['name'], 'X');
   });
+
+  testWidgets('a new build start resets the stale live card and refetches', (tester) async {
+    tallSurface(tester);
+    var latestCalls = 0;
+    final builds = BackendBuilds(fetcher: (method, url, body) async {
+      latestCalls++;
+      // First load: an old finished build. After the event: the new queued run.
+      return latestCalls == 1
+          ? buildStatus('done', id: 'old1', name: 'Old Idea')
+          : buildStatus('queued', id: 'new2', name: 'New Idea');
+    });
+    await tester.pumpWidget(testApp(Scaffold(body: BuildsScreen(
+      initialTab: 1,
+      builds: builds,
+      pollInterval: const Duration(minutes: 1),
+    ))));
+    await tester.pumpAndSettle();
+    // Old done card is showing its download button.
+    expect(find.byKey(const Key('live-build-card')), findsOneWidget);
+    expect(find.byKey(const Key('download-apk')), findsOneWidget);
+    expect(find.textContaining('Old Idea'), findsOneWidget);
+
+    // A build starts elsewhere in the app: the stale card resets at once.
+    BuildsEvents.buildStarted('New Idea');
+    await tester.pump();
+    expect(find.byKey(const Key('download-apk')), findsNothing);
+    expect(find.textContaining('New Idea'), findsWidgets);
+
+    // The refetch then swaps in the real backend state for the new run.
+    await tester.pumpAndSettle();
+    expect(latestCalls, greaterThanOrEqualTo(2));
+    expect(find.byKey(const Key('live-build-card')), findsOneWidget);
+    expect(find.text('Queued'), findsWidgets);
+  });
 }
