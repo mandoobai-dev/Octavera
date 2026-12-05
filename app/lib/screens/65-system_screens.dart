@@ -1,0 +1,286 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../l10n.dart';
+import '../main.dart' show localeNotifier;
+import '../theme.dart';
+import '../widgets/section_header.dart';
+import '../widgets/spec_components.dart';
+import 'builds_screen.dart' show buildAsset;
+import 'generate_screen.dart' show discoverAsset;
+
+Widget _route(Widget child) => Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(backgroundColor: Colors.transparent, scrolledUnderElevation: 0, toolbarHeight: 44),
+      body: GlowBackground(child: SafeArea(child: child)),
+    );
+
+/// Providers screen (M8 step c, group 4). The fallback chain is the real one
+/// from backend/octavera/providers (owner ruling Dec 4). The usage numbers
+/// are aggregated from the saved discovery run (assets/data/discover_result.json).
+class ProvidersScreen extends StatelessWidget {
+  const ProvidersScreen({super.key, this.json});
+  final String? json;
+
+  // Real chain order from backend/octavera/providers/__init__.py and
+  // openai_compat.py CHAIN_SPECS: Gemini free Flash-Lite first, then the
+  // free OpenAI-compatible chain, then optional NVIDIA, then local Ollama.
+  static const _chain = [
+    ('Gemini', 'free Flash-Lite'),
+    ('Groq', 'openai/gpt-oss-120b'),
+    ('Cloudflare Workers AI', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+    ('OpenRouter', 'meta-llama/llama-3.3-70b-instruct:free'),
+    ('NVIDIA NIM', 'meta/llama-3.3-70b-instruct (optional)'),
+    ('Ollama', 'local model'),
+  ];
+
+  Future<Map<String, List<int>>> _usage() async {
+    final d = jsonDecode(json ?? await rootBundle.loadString(discoverAsset)) as Map<String, dynamic>;
+    final agg = <String, List<int>>{};
+    for (final u in (d['usage'] as List).cast<Map<String, dynamic>>()) {
+      final p = u['provider'] as String;
+      agg.putIfAbsent(p, () => [0, 0]);
+      agg[p]![0] += 1;
+      agg[p]![1] += u['tokens'] as int;
+    }
+    return agg;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return _route(
+      FutureBuilder<Map<String, List<int>>>(
+        future: _usage(),
+        builder: (context, snap) {
+          final usage = snap.data;
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            PageHeader(title: s.drawerProviders, subtitle: s.providersSub, chip: s.savedRunTag),
+            const SizedBox(height: 20),
+            SectionHeader(numeral: 'I.', label: s.chainLabel),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(children: [
+                for (var i = 0; i < _chain.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.copper.withValues(alpha: 0.14),
+                          border: Border.all(color: AppColors.copper.withValues(alpha: 0.4)),
+                        ),
+                        child: Text(s.digits(i + 1), style: mono(12, color: AppColors.copper)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(_chain[i].$1, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(_chain[i].$2, style: mono(10, color: AppColors.labelMuted)),
+                          ),
+                        ]),
+                      ),
+                    ]),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            _note(s.providerFallbackNote, AppColors.textSecondary),
+            const SizedBox(height: 4),
+            _note(s.providerKeysNote, AppColors.textSecondary),
+            const SizedBox(height: 20),
+            SectionHeader(numeral: 'II.', label: s.lastRunUsage),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: usage == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : Column(children: [
+                      for (final e in usage.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(children: [
+                            const Icon(Icons.hub_outlined, size: 18, color: AppColors.copper),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(e.key, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                            Text(s.callsLine(e.value[0], e.value[1]), style: mono(11, color: AppColors.textSecondary)),
+                          ]),
+                        ),
+                    ]),
+            ),
+            const SizedBox(height: 12),
+            _note(s.providerLiveNote, AppColors.degraded),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _note(String text, Color color) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(text, style: TextStyle(fontSize: 12, color: color, height: 1.4)),
+      );
+}
+
+/// Settings screen (M8 step c, group 4). Language switching is real and works
+/// today; the rest is honest info (dark-only theme, no hosted backend, debug
+/// signing, app version from pubspec).
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return _route(
+      ListView(padding: const EdgeInsets.all(16), children: [
+        PageHeader(title: s.drawerSettings, subtitle: s.settingsSub, chip: s.savedRunTag),
+        const SizedBox(height: 20),
+        SectionHeader(numeral: 'I.', label: s.drawerLanguage.toUpperCase()),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<Locale>(
+          valueListenable: localeNotifier,
+          builder: (context, locale, _) => Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => localeNotifier.value = const Locale('en'),
+                  child: _langOption('English', locale.languageCode == 'en'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => localeNotifier.value = const Locale('ar'),
+                  child: _langOption('العربية', locale.languageCode == 'ar'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 20),
+        SectionHeader(numeral: 'II.', label: s.themeLabel.toUpperCase()),
+        const SizedBox(height: 12),
+        _infoCard(s.darkOnly),
+        const SizedBox(height: 20),
+        SectionHeader(numeral: 'III.', label: s.backendLabel),
+        const SizedBox(height: 12),
+        _infoCard(s.backendNotHosted),
+        const SizedBox(height: 20),
+        SectionHeader(numeral: 'IV.', label: s.signingLabel),
+        const SizedBox(height: 12),
+        _infoCard(s.signDebug),
+        const SizedBox(height: 20),
+        SectionHeader(numeral: 'V.', label: s.appVersionLabel),
+        const SizedBox(height: 12),
+        _infoCard('${s.appTitle} ${s.digitsText('0.1.0')}'),
+      ]),
+    );
+  }
+
+  Widget _langOption(String label, bool selected) => Container(
+        height: 48,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.copper.withValues(alpha: 0.16) : AppColors.surfaceRaised,
+          border: Border.all(color: selected ? AppColors.copper : AppColors.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: selected ? AppColors.copper : AppColors.textSecondary)),
+      );
+
+  Widget _infoCard(String text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Text(text, style: const TextStyle(fontSize: 14, height: 1.4)),
+      );
+}
+
+/// Logs screen (M8 step c, group 4): the saved log of the last real build
+/// run (47439369925, Focus Sprints 0.1.1). Live logs stream from the backend
+/// once it is connected.
+class LogsScreen extends StatelessWidget {
+  const LogsScreen({super.key, this.json});
+  final String? json;
+
+  Future<Map<String, dynamic>> _load() async =>
+      jsonDecode(json ?? await rootBundle.loadString(buildAsset)) as Map<String, dynamic>;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return _route(
+      FutureBuilder<Map<String, dynamic>>(
+        future: _load(),
+        builder: (context, snap) {
+          final b = snap.data;
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            PageHeader(title: s.drawerLogs, subtitle: s.logsSub, chip: s.savedRunTag),
+            const SizedBox(height: 20),
+            if (b == null)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              Row(children: [
+                Expanded(child: Text(b['app'] as String, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                Text('${s.runIdLabel} ${s.digitsText(b['run'] as String)}', style: mono(11, color: AppColors.labelMuted)),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final line in b['log'] as List)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(line as String, style: mono(11, color: AppColors.textSecondary).copyWith(height: 1.4)),
+                      ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(b['source'] as String, style: mono(11, color: AppColors.labelMuted)),
+            ],
+          ]);
+        },
+      ),
+    );
+  }
+}
