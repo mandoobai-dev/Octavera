@@ -184,6 +184,13 @@ jobs:
             sed -i 's/minSdk flutter.minSdkVersion/minSdk 28/' android/app/build.gradle
           fi
 
+      - name: Add INTERNET permission to release manifest (Flutter template only grants it in debug/profile; release APKs are network-blocked without it)
+        run: |
+          if ! grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml; then
+            sed -i 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>|' android/app/src/main/AndroidManifest.xml
+          fi
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+
       - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
