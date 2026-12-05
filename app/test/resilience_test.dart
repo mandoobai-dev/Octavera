@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:octavera/l10n.dart';
 import 'package:octavera/main.dart';
 import 'package:octavera/screens/builds_screen.dart';
 import 'package:octavera/screens/generate_screen.dart';
