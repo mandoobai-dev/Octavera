@@ -1,0 +1,225 @@
+name: Build Octavera app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - ".github/workflows/build-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Normalize app tree (owner-approved Dec 5, 2026)
+        # The web upload flow committed files with a counter prefix ("12-name")
+        # and left stale Milestone 1 files at the real paths. This step fixes
+        # the CI working tree only; it never pushes back to the repo.
+        # 1) Rename prefixed files to their real names (overwrites stale ones).
+        # 2) Delete files under app/ that are not in the approved list below,
+        #    logging the full list BEFORE deleting anything. Nothing outside
+        #    app/ is touched.
+        working-directory: app
+        run: |
+          set -euo pipefail
+          echo '--- stripping upload prefixes ---'
+          find . -type f -name '[0-9]*-*' | while read -r f; do
+            base=$(basename "$f")
+            real=$(printf '%s' "$base" | sed -E 's/^[0-9]+-//')
+            dest="$(dirname "$f")/$real"
+            echo "rename: $f -> $dest"
+            mv -f "$f" "$dest"
+          done
+          cat > /tmp/approved_app_files.txt <<'APPROVED_LIST'
+          analysis_options.yaml
+          assets/data/apps_result.json
+          assets/data/build_result.json
+          assets/data/discover_result.json
+          assets/data/live_result.json
+          assets/data/plan_result.json
+          assets/data/research_result.json
+          assets/fonts/IBMPlexSansArabic-400.ttf
+          assets/fonts/IBMPlexSansArabic-500.ttf
+          assets/fonts/IBMPlexSansArabic-600.ttf
+          assets/fonts/IBMPlexSansArabic-700.ttf
+          assets/fonts/InstrumentSerif-Italic.ttf
+          assets/fonts/Inter-400.ttf
+          assets/fonts/Inter-500.ttf
+          assets/fonts/Inter-600.ttf
+          assets/fonts/Inter-700.ttf
+          assets/fonts/JetBrainsMono-400.ttf
+          assets/fonts/JetBrainsMono-500.ttf
+          assets/fonts/JetBrainsMono-700.ttf
+          assets/fonts/OFL.ibmplexsansarabic.txt
+          assets/fonts/OFL.instrumentserif.txt
+          assets/fonts/OFL.inter.txt
+          assets/fonts/OFL.jetbrainsmono.txt
+          lib/data/sample_data.dart
+          lib/data/scoring.dart
+          lib/l10n.dart
+          lib/main.dart
+          lib/screens/apps_screen.dart
+          lib/screens/builds_screen.dart
+          lib/screens/collaboration_screen.dart
+          lib/screens/dashboard_screen.dart
+          lib/screens/gallery_screen.dart
+          lib/screens/generate_screen.dart
+          lib/screens/ideas_screen.dart
+          lib/screens/later_screen.dart
+          lib/screens/managers_screen.dart
+          lib/screens/research_screen.dart
+          lib/screens/score_detail_screen.dart
+          lib/screens/system_screens.dart
+          lib/theme.dart
+          lib/widgets/criterion_row.dart
+          lib/widgets/gradient_button.dart
+          lib/widgets/manager_card.dart
+          lib/widgets/sample_banner.dart
+          lib/widgets/score_ring.dart
+          lib/widgets/section_header.dart
+          lib/widgets/spec_components.dart
+          lib/widgets/status_chip.dart
+          lib/widgets/status_tile.dart
+          pubspec.lock
+          pubspec.yaml
+          test/golden_test.dart
+          test/goldens/apps_ar.png
+          test/goldens/apps_delete_ar.png
+          test/goldens/apps_delete_en.png
+          test/goldens/apps_details_ar.png
+          test/goldens/apps_details_en.png
+          test/goldens/apps_download_tap_ar.png
+          test/goldens/apps_download_tap_en.png
+          test/goldens/apps_downloads_ar.png
+          test/goldens/apps_downloads_en.png
+          test/goldens/apps_en.png
+          test/goldens/apps_versions_ar.png
+          test/goldens/apps_versions_en.png
+          test/goldens/builds_builder_ar.png
+          test/goldens/builds_builder_en.png
+          test/goldens/builds_plan_ar.png
+          test/goldens/builds_plan_en.png
+          test/goldens/builds_progress_ar.png
+          test/goldens/builds_progress_en.png
+          test/goldens/collab_ar.png
+          test/goldens/collab_en.png
+          test/goldens/dashboard_ar.png
+          test/goldens/dashboard_en.png
+          test/goldens/gallery_ar.png
+          test/goldens/gallery_en.png
+          test/goldens/generate_ar.png
+          test/goldens/generate_en.png
+          test/goldens/ideas_ar.png
+          test/goldens/ideas_en.png
+          test/goldens/logs_ar.png
+          test/goldens/logs_en.png
+          test/goldens/managers_en.png
+          test/goldens/providers_ar.png
+          test/goldens/providers_en.png
+          test/goldens/research_ar.png
+          test/goldens/research_en.png
+          test/goldens/score_ar.png
+          test/goldens/score_en.png
+          test/goldens/settings_ar.png
+          test/goldens/settings_en.png
+          test/widget_test.dart
+          APPROVED_LIST
+          find . -type f | sed 's|^\./||' | sort > /tmp/present.txt
+          sort /tmp/approved_app_files.txt > /tmp/approved_sorted.txt
+          echo '--- DRY RUN: files that will be deleted (not in approved list) ---'
+          comm -23 /tmp/present.txt /tmp/approved_sorted.txt | tee /tmp/todelete.txt
+          echo '--- end of delete list; deleting now ---'
+          while read -r f; do
+            if [ -n "$f" ]; then
+              echo "delete: $f"
+              rm -f -- "$f"
+            fi
+          done < /tmp/todelete.txt
+          find . -type d -empty -delete || true
+          echo '--- final app tree ---'
+          find . -type f | sort
+          missing=$(comm -13 /tmp/present.txt /tmp/approved_sorted.txt)
+          if [ -n "$missing" ]; then
+            echo 'APPROVED FILES MISSING AFTER NORMALIZE:'
+            echo "$missing"
+            exit 1
+          fi
+
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android scaffold (keeps our Dart sources)
+        run: |
+          mkdir -p /tmp/keep
+          cp -r lib test pubspec.yaml analysis_options.yaml assets /tmp/keep/
+          flutter create --platforms=android --project-name octavera --org dev.mandoobai .
+          cp -r /tmp/keep/lib/. lib/
+          cp -r /tmp/keep/test/. test/
+          cp /tmp/keep/pubspec.yaml /tmp/keep/analysis_options.yaml .
+          cp -r /tmp/keep/assets .
+
+      - name: Set minSdk 28 (owner decision Dec 4; targetSdk stays Flutter default 36)
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 28/' android/app/build.gradle.kts
+          else
+            sed -i 's/minSdk flutter.minSdkVersion/minSdk 28/' android/app/build.gradle
+          fi
+
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+
+      - name: Validate artifacts and write build report
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -s "$APK"
+          test -s "$AAB"
+          unzip -tq "$APK"
+          unzip -l "$APK" | grep -q AndroidManifest.xml
+          unzip -tq "$AAB"
+          mkdir -p ../out
+          cp "$APK" ../out/octavera-release.apk
+          cp "$AAB" ../out/octavera-release.aab
+          cd ../out
+          sha256sum octavera-release.apk > octavera-release.apk.sha256
+          sha256sum octavera-release.aab > octavera-release.aab.sha256
+          {
+            echo "App: octavera (package dev.mandoobai.octavera)"
+            echo "Version: 0.1.0"
+            echo "Built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Commit: $GITHUB_SHA"
+            echo "APK size bytes: $(stat -c %s octavera-release.apk)"
+            echo "APK SHA-256: $(cut -d' ' -f1 octavera-release.apk.sha256)"
+            echo "AAB size bytes: $(stat -c %s octavera-release.aab)"
+            echo "AAB SHA-256: $(cut -d' ' -f1 octavera-release.aab.sha256)"
+            echo "Signing: debug key (Flutter default). Store upload needs a real upload key later."
+            echo "Steps passed: pub get, analyze, test, build apk, build appbundle, zip integrity"
+          } | tee build_report.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: octavera-app
+          path: out/
+          if-no-files-found: error
