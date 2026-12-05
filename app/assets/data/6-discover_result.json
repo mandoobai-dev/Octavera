@@ -1,0 +1,966 @@
+{
+  "category": "personal_organization",
+  "results": [
+    {
+      "idea": {
+        "name": "MicroHabit Loop",
+        "description": "A minimalist habit tracker designed around ultra-short, stackable micro-actions that eliminate friction and decision fatigue. It uses a local-first architecture to help users build consistency through tiny daily repetitions without cloud dependencies or notification spam.",
+        "problem": "Traditional habit-tracking apps fail because they encourage overly ambitious goals that lead to early burnout and abandonment.",
+        "audience": "Busy professionals and students struggling with consistency and procrastination who want a low-stress productivity tool.",
+        "category": "personal_organization",
+        "differentiation": "Focuses exclusively on sub-two-minute micro-actions and sequential habit stacking rather than complex scheduling or gamified RPG elements.",
+        "complexity": "low",
+        "effort": "2 weeks solo",
+        "free_feasibility": "Runs completely offline using local Hive or Isar database storage, incurring zero server or cloud hosting costs.",
+        "search_terms": "habit tracker offline",
+        "features": [
+          "Ultra-low friction one-tap logging",
+          "Habit stacking sequence builder",
+          "Local-only storage with JSON export",
+          "Streak visualizer using custom organic growth animations",
+          "Dark mode-first minimalist interface"
+        ],
+        "competitors": [
+          "Streaks",
+          "Habitica",
+          "Loop Habit Tracker"
+        ],
+        "monetization": [
+          "Fully free and open source",
+          "Optional voluntary tip jar via in-app purchase"
+        ],
+        "risks": [
+          "High market saturation in the habit tracking space",
+          "Risk of users neglecting the app if the novelty of micro-habits wears off"
+        ],
+        "id": "idea-273aeb6deb",
+        "market_evidence": [
+          "GitHub repository search for 'habit tracker offline' matched 1104 public repositories; most starred: InlitX/streak (1321 stars), msbelaid/PlugBrain (115 stars), Kind-Unes/HabitNow (113 stars). This shows existing open-source work, not user demand.",
+          "pub.dev package search for 'habit tracker offline' returned 3 packages on its first page (first: iconmind_flutter, iconoven, dcubo_iconify_arcticons). It shows reusable Flutter packages exist, not their quality.",
+          "npm registry search for 'habit tracker offline' matched 43534 packages; top results: bittorrent-tracker (33177 weekly downloads), canvas-color-tracker (1444064 weekly downloads), @mui/core-downloads-tracker (14660406 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+          "Stack Overflow has 0 public questions matching 'habit tracker offline'. This measures developer questions, not user demand for an app."
+        ],
+        "sources": [
+          {
+            "url": "https://api.github.com/search/repositories?q=habit%20tracker%20offline&sort=stars&order=desc&per_page=3",
+            "retrieved_at": "2026-12-04T18:15:51+00:00"
+          },
+          {
+            "url": "https://pub.dev/api/search?q=habit%20tracker%20offline",
+            "retrieved_at": "2026-12-04T18:15:51+00:00"
+          },
+          {
+            "url": "https://registry.npmjs.org/-/v1/search?text=habit%20tracker%20offline&size=5",
+            "retrieved_at": "2026-12-04T18:15:51+00:00"
+          },
+          {
+            "url": "https://api.stackexchange.com/2.3/search/advanced?q=habit%20tracker%20offline&site=stackoverflow&filter=total",
+            "retrieved_at": "2026-12-04T18:15:52+00:00"
+          }
+        ]
+      },
+      "evaluation": {
+        "idea_text": "MicroHabit Loop: A minimalist habit tracker designed around ultra-short, stackable micro-actions that eliminate friction and decision fatigue. It uses a local-first architecture to help users build consistency through tiny daily repetitions without cloud dependencies or notification spam. Problem: Traditional habit-tracking apps fail because they encourage overly ambitious goals that lead to early burnout and abandonment. Audience: Busy professionals and students struggling with consistency and procrastination who want a low-stress productivity tool. Features: Ultra-low friction one-tap logging, Habit stacking sequence builder, Local-only storage with JSON export, Streak visualizer using custom organic growth animations, Dark mode-first minimalist interface",
+        "status": "approved",
+        "research": [
+          {
+            "connector": "github",
+            "criterion": "differentiation",
+            "url": "https://api.github.com/search/repositories?q=habit%20tracker%20offline&sort=stars&order=desc&per_page=3",
+            "source_domain": "api.github.com",
+            "retrieved_at": "2026-12-04T18:15:51+00:00",
+            "excerpt": "GitHub repository search for 'habit tracker offline' matched 1104 public repositories; most starred: InlitX/streak (1321 stars), msbelaid/PlugBrain (115 stars), Kind-Unes/HabitNow (113 stars). This shows existing open-source work, not user demand.",
+            "metrics": {
+              "total": 1104,
+              "top": [
+                [
+                  "InlitX/streak",
+                  1321
+                ],
+                [
+                  "msbelaid/PlugBrain",
+                  115
+                ],
+                [
+                  "Kind-Unes/HabitNow",
+                  113
+                ]
+              ]
+            }
+          },
+          {
+            "connector": "pubdev",
+            "criterion": "development_simplicity",
+            "url": "https://pub.dev/api/search?q=habit%20tracker%20offline",
+            "source_domain": "pub.dev",
+            "retrieved_at": "2026-12-04T18:15:51+00:00",
+            "excerpt": "pub.dev package search for 'habit tracker offline' returned 3 packages on its first page (first: iconmind_flutter, iconoven, dcubo_iconify_arcticons). It shows reusable Flutter packages exist, not their quality.",
+            "metrics": {
+              "first_page": 3,
+              "names": [
+                "iconmind_flutter",
+                "iconoven",
+                "dcubo_iconify_arcticons"
+              ]
+            }
+          },
+          {
+            "connector": "npm",
+            "criterion": "development_simplicity",
+            "url": "https://registry.npmjs.org/-/v1/search?text=habit%20tracker%20offline&size=5",
+            "source_domain": "registry.npmjs.org",
+            "retrieved_at": "2026-12-04T18:15:51+00:00",
+            "excerpt": "npm registry search for 'habit tracker offline' matched 43534 packages; top results: bittorrent-tracker (33177 weekly downloads), canvas-color-tracker (1444064 weekly downloads), @mui/core-downloads-tracker (14660406 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+            "metrics": {
+              "total": 43534,
+              "top": [
+                [
+                  "bittorrent-tracker",
+                  33177
+                ],
+                [
+                  "canvas-color-tracker",
+                  1444064
+                ],
+                [
+                  "@mui/core-downloads-tracker",
+                  14660406
+                ]
+              ]
+            }
+          },
+          {
+            "connector": "stackoverflow",
+            "criterion": "problem_importance",
+            "url": "https://api.stackexchange.com/2.3/search/advanced?q=habit%20tracker%20offline&site=stackoverflow&filter=total",
+            "source_domain": "api.stackexchange.com",
+            "retrieved_at": "2026-12-04T18:15:52+00:00",
+            "excerpt": "Stack Overflow has 0 public questions matching 'habit tracker offline'. This measures developer questions, not user demand for an app.",
+            "metrics": {
+              "total": 0
+            }
+          }
+        ],
+        "manager_status": {
+          "innovation": "done",
+          "market_research": "done",
+          "business": "done",
+          "cto": "done",
+          "creative": "done",
+          "development": "done",
+          "qa_security": "done",
+          "ceo": "done"
+        },
+        "manager_errors": {},
+        "messages": [
+          {
+            "seq": 1,
+            "sender": "innovation",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 6.0,
+                "audience_potential": 7.0,
+                "differentiation": 4.0,
+                "monetization": 3.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 4.0,
+                "scalability": 6.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:07+00:00"
+          },
+          {
+            "seq": 2,
+            "sender": "market_research",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 6.0,
+                "audience_potential": 6.0,
+                "differentiation": 5.0,
+                "monetization": 3.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 4.0,
+                "scalability": 7.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:21+00:00"
+          },
+          {
+            "seq": 3,
+            "sender": "business",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 7.0,
+                "audience_potential": 8.0,
+                "differentiation": 6.0,
+                "monetization": 5.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 4.0,
+                "scalability": 8.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:23+00:00"
+          },
+          {
+            "seq": 4,
+            "sender": "cto",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 8.0,
+                "audience_potential": 9.0,
+                "differentiation": 9.0,
+                "monetization": 6.0,
+                "development_simplicity": 8.0,
+                "free_feasibility": 7.0,
+                "viral_potential": 5.0,
+                "scalability": 9.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:32+00:00"
+          },
+          {
+            "seq": 5,
+            "sender": "creative",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 7.0,
+                "audience_potential": 8.0,
+                "differentiation": 6.0,
+                "monetization": 5.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 10.0,
+                "viral_potential": 5.0,
+                "scalability": 9.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:45+00:00"
+          },
+          {
+            "seq": 6,
+            "sender": "development",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 7.0,
+                "audience_potential": 8.0,
+                "differentiation": 6.0,
+                "monetization": 5.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 10.0,
+                "viral_potential": 6.0,
+                "scalability": 9.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:47+00:00"
+          },
+          {
+            "seq": 7,
+            "sender": "qa_security",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 7.0,
+                "audience_potential": 8.0,
+                "differentiation": 6.0,
+                "monetization": 4.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 5.0,
+                "scalability": 9.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:16:55+00:00"
+          },
+          {
+            "seq": 8,
+            "sender": "ceo",
+            "recipient": "all",
+            "kind": "disagreement",
+            "body": {
+              "items": [
+                {
+                  "criterion": "differentiation",
+                  "low": {
+                    "manager": "innovation",
+                    "rating": 4.0
+                  },
+                  "high": {
+                    "manager": "cto",
+                    "rating": 9.0
+                  }
+                }
+              ]
+            },
+            "at": "2026-12-04T18:16:55+00:00"
+          },
+          {
+            "seq": 9,
+            "sender": "ceo",
+            "recipient": "all",
+            "kind": "decision",
+            "body": {
+              "decision": "approved",
+              "reasons": [
+                "MicroHabit Loop earns a strong 71 score driven by straightforward development and high feasibility. While innovation and the CTO disagreed sharply on market differentiation—ranging from a modest 4.0 to a bullish 9.0—the core concept's execution simplicity outweighs the ambiguity. We must address inherent monetization and viral growth hurdles before launch."
+              ],
+              "risks": [
+                "monetization model",
+                "viral potential",
+                "differentiation clarity"
+              ],
+              "decided_by": "code+ai"
+            },
+            "at": "2026-12-04T18:16:57+00:00"
+          }
+        ],
+        "decisions": [
+          {
+            "seq": 1,
+            "manager": "innovation",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:07+00:00"
+          },
+          {
+            "seq": 2,
+            "manager": "market_research",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:21+00:00"
+          },
+          {
+            "seq": 3,
+            "manager": "business",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:23+00:00"
+          },
+          {
+            "seq": 4,
+            "manager": "cto",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:32+00:00"
+          },
+          {
+            "seq": 5,
+            "manager": "creative",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:45+00:00"
+          },
+          {
+            "seq": 6,
+            "manager": "development",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:47+00:00"
+          },
+          {
+            "seq": 7,
+            "manager": "qa_security",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:16:55+00:00"
+          },
+          {
+            "seq": 8,
+            "manager": "ceo",
+            "decision": "approved",
+            "reasons": [
+              "MicroHabit Loop earns a strong 71 score driven by straightforward development and high feasibility. While innovation and the CTO disagreed sharply on market differentiation—ranging from a modest 4.0 to a bullish 9.0—the core concept's execution simplicity outweighs the ambiguity. We must address inherent monetization and viral growth hurdles before launch."
+            ],
+            "at": "2026-12-04T18:16:57+00:00"
+          }
+        ],
+        "score": {
+          "overall": 71,
+          "band": "strong",
+          "band_label": {
+            "en": "Strong idea: candidate for development",
+            "ar": "فكرة قوية – مرشحة للتطوير"
+          },
+          "points": {
+            "problem_importance": 10.5,
+            "audience_potential": 12.0,
+            "differentiation": 9.0,
+            "monetization": 7.5,
+            "development_simplicity": 9.0,
+            "free_feasibility": 9.0,
+            "viral_potential": 5.0,
+            "scalability": 9.0
+          },
+          "evidence_confidence": 34,
+          "veto_reasons": [],
+          "strengths": [
+            "development_simplicity",
+            "free_feasibility"
+          ],
+          "weaknesses": [
+            "monetization",
+            "viral_potential"
+          ]
+        }
+      },
+      "research_errors": {}
+    },
+    {
+      "idea": {
+        "name": "ContextNote Local",
+        "description": "An offline-first text scratchpad that automatically categorizes ephemeral notes based on local keyword analysis and time stamps. It keeps all thoughts organized in a local file-based structure for rapid retrieval without needing an active internet connection.",
+        "problem": "Capturing quick thoughts often results in cluttered, unorganized notes that are impossible to find later when needed.",
+        "audience": "Writers, researchers, and disorganized thinkers who need a lightning-fast digital napkin for fleeting ideas.",
+        "category": "personal_organization",
+        "differentiation": "Combines the extreme speed of a raw scratchpad with automated local keyword categorization, requiring zero setup or cloud sync.",
+        "complexity": "medium",
+        "effort": "3 weeks solo",
+        "free_feasibility": "All notes and metadata are stored directly on the device file system, requiring no backend infrastructure.",
+        "search_terms": "offline notepad notes",
+        "features": [
+          "Instant offline capture with zero loading screens",
+          "Automatic keyword tagging using lightweight on-device logic",
+          "Hierarchical local folder organization",
+          "Full-text local search with instant results",
+          "Markdown support with local image attachments"
+        ],
+        "competitors": [
+          "Google Keep",
+          "Obsidian",
+          "Simplenote"
+        ],
+        "monetization": [
+          "Free core app",
+          "One-time purchase for advanced export formats like PDF and LaTeX"
+        ],
+        "risks": [
+          "Competing against entrenched giants like Google Keep and Apple Notes",
+          "Managing local file storage permissions across various Android versions"
+        ],
+        "id": "idea-3cd8c7f8fa",
+        "market_evidence": [
+          "GitHub repository search for 'offline notepad notes' matched 89 public repositories; most starred: schollz/offlinenotepad (265 stars), siimonevans/notes (174 stars), benji6/webnotes (16 stars). This shows existing open-source work, not user demand.",
+          "pub.dev package search for 'offline notepad notes' returned 10 packages on its first page (first: iconify_flutter_plus, iconify_flutter, naki_ui). It shows reusable Flutter packages exist, not their quality.",
+          "npm registry search for 'offline notepad notes' matched 96888 packages; top results: @max10240/opencode-plugin-notepad (1145 weekly downloads), efficient-shell (7561 weekly downloads), serverless-offline (1018267 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+          "Stack Overflow has 3 public questions matching 'offline notepad notes'. This measures developer questions, not user demand for an app."
+        ],
+        "sources": [
+          {
+            "url": "https://api.github.com/search/repositories?q=offline%20notepad%20notes&sort=stars&order=desc&per_page=3",
+            "retrieved_at": "2026-12-04T18:16:57+00:00"
+          },
+          {
+            "url": "https://pub.dev/api/search?q=offline%20notepad%20notes",
+            "retrieved_at": "2026-12-04T18:16:57+00:00"
+          },
+          {
+            "url": "https://registry.npmjs.org/-/v1/search?text=offline%20notepad%20notes&size=5",
+            "retrieved_at": "2026-12-04T18:16:58+00:00"
+          },
+          {
+            "url": "https://api.stackexchange.com/2.3/search/advanced?q=offline%20notepad%20notes&site=stackoverflow&filter=total",
+            "retrieved_at": "2026-12-04T18:16:58+00:00"
+          }
+        ]
+      },
+      "evaluation": {
+        "idea_text": "ContextNote Local: An offline-first text scratchpad that automatically categorizes ephemeral notes based on local keyword analysis and time stamps. It keeps all thoughts organized in a local file-based structure for rapid retrieval without needing an active internet connection. Problem: Capturing quick thoughts often results in cluttered, unorganized notes that are impossible to find later when needed. Audience: Writers, researchers, and disorganized thinkers who need a lightning-fast digital napkin for fleeting ideas. Features: Instant offline capture with zero loading screens, Automatic keyword tagging using lightweight on-device logic, Hierarchical local folder organization, Full-text local search with instant results, Markdown support with local image attachments",
+        "status": "approved",
+        "research": [
+          {
+            "connector": "github",
+            "criterion": "differentiation",
+            "url": "https://api.github.com/search/repositories?q=offline%20notepad%20notes&sort=stars&order=desc&per_page=3",
+            "source_domain": "api.github.com",
+            "retrieved_at": "2026-12-04T18:16:57+00:00",
+            "excerpt": "GitHub repository search for 'offline notepad notes' matched 89 public repositories; most starred: schollz/offlinenotepad (265 stars), siimonevans/notes (174 stars), benji6/webnotes (16 stars). This shows existing open-source work, not user demand.",
+            "metrics": {
+              "total": 89,
+              "top": [
+                [
+                  "schollz/offlinenotepad",
+                  265
+                ],
+                [
+                  "siimonevans/notes",
+                  174
+                ],
+                [
+                  "benji6/webnotes",
+                  16
+                ]
+              ]
+            }
+          },
+          {
+            "connector": "pubdev",
+            "criterion": "development_simplicity",
+            "url": "https://pub.dev/api/search?q=offline%20notepad%20notes",
+            "source_domain": "pub.dev",
+            "retrieved_at": "2026-12-04T18:16:57+00:00",
+            "excerpt": "pub.dev package search for 'offline notepad notes' returned 10 packages on its first page (first: iconify_flutter_plus, iconify_flutter, naki_ui). It shows reusable Flutter packages exist, not their quality.",
+            "metrics": {
+              "first_page": 10,
+              "names": [
+                "iconify_flutter_plus",
+                "iconify_flutter",
+                "naki_ui"
+              ]
+            }
+          },
+          {
+            "connector": "npm",
+            "criterion": "development_simplicity",
+            "url": "https://registry.npmjs.org/-/v1/search?text=offline%20notepad%20notes&size=5",
+            "source_domain": "registry.npmjs.org",
+            "retrieved_at": "2026-12-04T18:16:58+00:00",
+            "excerpt": "npm registry search for 'offline notepad notes' matched 96888 packages; top results: @max10240/opencode-plugin-notepad (1145 weekly downloads), efficient-shell (7561 weekly downloads), serverless-offline (1018267 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+            "metrics": {
+              "total": 96888,
+              "top": [
+                [
+                  "@max10240/opencode-plugin-notepad",
+                  1145
+                ],
+                [
+                  "efficient-shell",
+                  7561
+                ],
+                [
+                  "serverless-offline",
+                  1018267
+                ]
+              ]
+            }
+          },
+          {
+            "connector": "stackoverflow",
+            "criterion": "problem_importance",
+            "url": "https://api.stackexchange.com/2.3/search/advanced?q=offline%20notepad%20notes&site=stackoverflow&filter=total",
+            "source_domain": "api.stackexchange.com",
+            "retrieved_at": "2026-12-04T18:16:58+00:00",
+            "excerpt": "Stack Overflow has 3 public questions matching 'offline notepad notes'. This measures developer questions, not user demand for an app.",
+            "metrics": {
+              "total": 3
+            }
+          }
+        ],
+        "manager_status": {
+          "innovation": "done",
+          "market_research": "done",
+          "business": "done",
+          "cto": "done",
+          "creative": "done",
+          "development": "done",
+          "qa_security": "done",
+          "ceo": "done"
+        },
+        "manager_errors": {},
+        "messages": [
+          {
+            "seq": 1,
+            "sender": "innovation",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 6.0,
+                "audience_potential": 6.0,
+                "differentiation": 5.0,
+                "monetization": 3.0,
+                "development_simplicity": 8.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 3.0,
+                "scalability": 7.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:09+00:00"
+          },
+          {
+            "seq": 2,
+            "sender": "market_research",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 6.0,
+                "audience_potential": 7.0,
+                "differentiation": 5.0,
+                "monetization": 3.0,
+                "development_simplicity": 8.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 3.0,
+                "scalability": 5.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:19+00:00"
+          },
+          {
+            "seq": 3,
+            "sender": "business",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 4.0,
+                "audience_potential": 5.0,
+                "differentiation": 3.0,
+                "monetization": 2.0,
+                "development_simplicity": 8.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 2.0,
+                "scalability": 7.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:25+00:00"
+          },
+          {
+            "seq": 4,
+            "sender": "cto",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 4.0,
+                "audience_potential": 5.0,
+                "differentiation": 3.0,
+                "monetization": 2.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 10.0,
+                "viral_potential": 2.0,
+                "scalability": 9.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:26+00:00"
+          },
+          {
+            "seq": 5,
+            "sender": "creative",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 6.0,
+                "audience_potential": 6.0,
+                "differentiation": 5.0,
+                "monetization": 3.0,
+                "development_simplicity": 8.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 2.0,
+                "scalability": 5.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:36+00:00"
+          },
+          {
+            "seq": 6,
+            "sender": "development",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 6.0,
+                "audience_potential": 7.0,
+                "differentiation": 4.0,
+                "monetization": 3.0,
+                "development_simplicity": 9.0,
+                "free_feasibility": 10.0,
+                "viral_potential": 3.0,
+                "scalability": 5.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:42+00:00"
+          },
+          {
+            "seq": 7,
+            "sender": "qa_security",
+            "recipient": "ceo",
+            "kind": "report",
+            "body": {
+              "ratings": {
+                "problem_importance": 5.0,
+                "audience_potential": 5.0,
+                "differentiation": 4.0,
+                "monetization": 3.0,
+                "development_simplicity": 8.0,
+                "free_feasibility": 9.0,
+                "viral_potential": 2.0,
+                "scalability": 7.0
+              },
+              "veto_reasons": []
+            },
+            "at": "2026-12-04T18:17:53+00:00"
+          },
+          {
+            "seq": 8,
+            "sender": "ceo",
+            "recipient": "all",
+            "kind": "disagreement",
+            "body": {
+              "items": [
+                {
+                  "criterion": "scalability",
+                  "low": {
+                    "manager": "market_research",
+                    "rating": 5.0
+                  },
+                  "high": {
+                    "manager": "cto",
+                    "rating": 9.0
+                  }
+                }
+              ]
+            },
+            "at": "2026-12-04T18:17:53+00:00"
+          },
+          {
+            "seq": 9,
+            "sender": "ceo",
+            "recipient": "all",
+            "kind": "decision",
+            "body": {
+              "decision": "approved",
+              "reasons": [
+                "With a solid score of 54 in the good band and no code vetoes, this offline-first text scratchpad is cleared for development based on its free feasibility and development simplicity. We acknowledge the divergence between the CTO's high scalability optimism and market research's conservative outlook, but the core offline architecture mitigates infrastructure bottlenecks. Although viral potential and monetization present notable hurdles, the clean local-first value proposition for writers and researchers justifies moving forward."
+              ],
+              "risks": [
+                "Limited viral potential for growth",
+                "Unclear monetization path",
+                "Scalability perception gap between technical and market leads"
+              ],
+              "decided_by": "code+ai"
+            },
+            "at": "2026-12-04T18:17:56+00:00"
+          }
+        ],
+        "decisions": [
+          {
+            "seq": 1,
+            "manager": "innovation",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:09+00:00"
+          },
+          {
+            "seq": 2,
+            "manager": "market_research",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:19+00:00"
+          },
+          {
+            "seq": 3,
+            "manager": "business",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:25+00:00"
+          },
+          {
+            "seq": 4,
+            "manager": "cto",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:26+00:00"
+          },
+          {
+            "seq": 5,
+            "manager": "creative",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:36+00:00"
+          },
+          {
+            "seq": 6,
+            "manager": "development",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:42+00:00"
+          },
+          {
+            "seq": 7,
+            "manager": "qa_security",
+            "decision": "rated",
+            "reasons": [],
+            "at": "2026-12-04T18:17:53+00:00"
+          },
+          {
+            "seq": 8,
+            "manager": "ceo",
+            "decision": "approved",
+            "reasons": [
+              "With a solid score of 54 in the good band and no code vetoes, this offline-first text scratchpad is cleared for development based on its free feasibility and development simplicity. We acknowledge the divergence between the CTO's high scalability optimism and market research's conservative outlook, but the core offline architecture mitigates infrastructure bottlenecks. Although viral potential and monetization present notable hurdles, the clean local-first value proposition for writers and researchers justifies moving forward."
+            ],
+            "at": "2026-12-04T18:17:56+00:00"
+          }
+        ],
+        "score": {
+          "overall": 54,
+          "band": "good",
+          "band_label": {
+            "en": "Good idea: needs improvement",
+            "ar": "فكرة جيدة – تحتاج تحسيناً"
+          },
+          "points": {
+            "problem_importance": 9.0,
+            "audience_potential": 9.0,
+            "differentiation": 6.0,
+            "monetization": 4.5,
+            "development_simplicity": 8.0,
+            "free_feasibility": 9.0,
+            "viral_potential": 2.0,
+            "scalability": 7.0
+          },
+          "evidence_confidence": 34,
+          "veto_reasons": [],
+          "strengths": [
+            "free_feasibility",
+            "development_simplicity"
+          ],
+          "weaknesses": [
+            "viral_potential",
+            "monetization"
+          ]
+        }
+      },
+      "research_errors": {}
+    }
+  ],
+  "duplicates_dropped": [],
+  "usage": [
+    {
+      "provider": "gemini",
+      "manager": "innovation",
+      "chars_sent": 39,
+      "tokens": 984
+    },
+    {
+      "provider": "gemini",
+      "manager": "innovation",
+      "chars_sent": 767,
+      "tokens": 1012
+    },
+    {
+      "provider": "gemini",
+      "manager": "market_research",
+      "chars_sent": 767,
+      "tokens": 1599
+    },
+    {
+      "provider": "gemini",
+      "manager": "business",
+      "chars_sent": 767,
+      "tokens": 1413
+    },
+    {
+      "provider": "cloudflare",
+      "manager": "cto",
+      "chars_sent": 767,
+      "tokens": 1314
+    },
+    {
+      "provider": "gemini",
+      "manager": "creative",
+      "chars_sent": 767,
+      "tokens": 1088
+    },
+    {
+      "provider": "gemini",
+      "manager": "development",
+      "chars_sent": 767,
+      "tokens": 1546
+    },
+    {
+      "provider": "gemini",
+      "manager": "qa_security",
+      "chars_sent": 767,
+      "tokens": 1624
+    },
+    {
+      "provider": "gemini",
+      "manager": "innovation",
+      "chars_sent": 777,
+      "tokens": 1010
+    },
+    {
+      "provider": "gemini",
+      "manager": "market_research",
+      "chars_sent": 777,
+      "tokens": 1211
+    },
+    {
+      "provider": "gemini",
+      "manager": "business",
+      "chars_sent": 777,
+      "tokens": 1091
+    },
+    {
+      "provider": "gemini",
+      "manager": "cto",
+      "chars_sent": 777,
+      "tokens": 972
+    },
+    {
+      "provider": "gemini",
+      "manager": "creative",
+      "chars_sent": 777,
+      "tokens": 1516
+    },
+    {
+      "provider": "gemini",
+      "manager": "creative",
+      "chars_sent": 777,
+      "tokens": 1398
+    },
+    {
+      "provider": "gemini",
+      "manager": "development",
+      "chars_sent": 777,
+      "tokens": 1105
+    },
+    {
+      "provider": "gemini",
+      "manager": "qa_security",
+      "chars_sent": 777,
+      "tokens": 1397
+    },
+    {
+      "provider": "gemini",
+      "manager": "ceo",
+      "chars_sent": 767,
+      "tokens": 537
+    },
+    {
+      "provider": "gemini",
+      "manager": "ceo",
+      "chars_sent": 777,
+      "tokens": 573
+    }
+  ]
+}

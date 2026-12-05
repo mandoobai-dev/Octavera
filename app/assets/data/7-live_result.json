@@ -1,0 +1,346 @@
+{
+  "idea_text": "simple offline habit tracker with reminders",
+  "status": "approved",
+  "manager_status": {
+    "innovation": "done",
+    "market_research": "done",
+    "business": "done",
+    "cto": "done",
+    "creative": "done",
+    "development": "done",
+    "qa_security": "done",
+    "ceo": "done"
+  },
+  "manager_errors": {},
+  "messages": [
+    {
+      "seq": 1,
+      "sender": "innovation",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 6.0,
+          "audience_potential": 6.0,
+          "differentiation": 2.0,
+          "monetization": 3.0,
+          "development_simplicity": 10.0,
+          "free_feasibility": 10.0,
+          "viral_potential": 2.0,
+          "scalability": 6.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:36:42+00:00"
+    },
+    {
+      "seq": 2,
+      "sender": "market_research",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 8.0,
+          "audience_potential": 9.0,
+          "differentiation": 4.0,
+          "monetization": 6.0,
+          "development_simplicity": 8.0,
+          "free_feasibility": 9.0,
+          "viral_potential": 5.0,
+          "scalability": 8.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:37:50+00:00"
+    },
+    {
+      "seq": 3,
+      "sender": "business",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 6.0,
+          "audience_potential": 5.0,
+          "differentiation": 2.0,
+          "monetization": 3.0,
+          "development_simplicity": 9.0,
+          "free_feasibility": 9.0,
+          "viral_potential": 2.0,
+          "scalability": 7.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:38:00+00:00"
+    },
+    {
+      "seq": 4,
+      "sender": "cto",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 6.0,
+          "audience_potential": 8.0,
+          "differentiation": 2.0,
+          "monetization": 3.0,
+          "development_simplicity": 10.0,
+          "free_feasibility": 10.0,
+          "viral_potential": 2.0,
+          "scalability": 9.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:38:12+00:00"
+    },
+    {
+      "seq": 5,
+      "sender": "creative",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 6.0,
+          "audience_potential": 8.0,
+          "differentiation": 3.0,
+          "monetization": 4.0,
+          "development_simplicity": 9.0,
+          "free_feasibility": 10.0,
+          "viral_potential": 4.0,
+          "scalability": 7.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:38:19+00:00"
+    },
+    {
+      "seq": 6,
+      "sender": "development",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 6.0,
+          "audience_potential": 8.0,
+          "differentiation": 3.0,
+          "monetization": 4.0,
+          "development_simplicity": 10.0,
+          "free_feasibility": 10.0,
+          "viral_potential": 3.0,
+          "scalability": 7.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:38:28+00:00"
+    },
+    {
+      "seq": 7,
+      "sender": "qa_security",
+      "recipient": "ceo",
+      "kind": "report",
+      "body": {
+        "ratings": {
+          "problem_importance": 6.0,
+          "audience_potential": 8.0,
+          "differentiation": 3.0,
+          "monetization": 4.0,
+          "development_simplicity": 9.0,
+          "free_feasibility": 10.0,
+          "viral_potential": 4.0,
+          "scalability": 5.0
+        },
+        "veto_reasons": []
+      },
+      "at": "2026-12-04T17:38:29+00:00"
+    },
+    {
+      "seq": 8,
+      "sender": "ceo",
+      "recipient": "all",
+      "kind": "disagreement",
+      "body": {
+        "items": [
+          {
+            "criterion": "audience_potential",
+            "low": {
+              "manager": "business",
+              "rating": 5.0
+            },
+            "high": {
+              "manager": "market_research",
+              "rating": 9.0
+            }
+          },
+          {
+            "criterion": "scalability",
+            "low": {
+              "manager": "qa_security",
+              "rating": 5.0
+            },
+            "high": {
+              "manager": "cto",
+              "rating": 9.0
+            }
+          }
+        ]
+      },
+      "at": "2026-12-04T17:38:29+00:00"
+    },
+    {
+      "seq": 9,
+      "sender": "ceo",
+      "recipient": "all",
+      "kind": "decision",
+      "body": {
+        "decision": "approved",
+        "reasons": [
+          "With a solid score of 60 placing it in the 'good' band and zero vetos, this simple offline habit tracker is approved for development due to its free feasibility and development simplicity. While business and market research disagreed on audience potential, the strong execution path outweighs niche market concerns, and QA security's caution on scalability is manageable since the CTO rates scalability high for an offline-first architecture."
+        ],
+        "risks": [
+          "low differentiation in a crowded market",
+          "limited viral potential without online features"
+        ],
+        "decided_by": "code+ai"
+      },
+      "at": "2026-12-04T17:38:34+00:00"
+    }
+  ],
+  "decisions": [
+    {
+      "seq": 1,
+      "manager": "innovation",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:36:42+00:00"
+    },
+    {
+      "seq": 2,
+      "manager": "market_research",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:37:50+00:00"
+    },
+    {
+      "seq": 3,
+      "manager": "business",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:38:00+00:00"
+    },
+    {
+      "seq": 4,
+      "manager": "cto",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:38:12+00:00"
+    },
+    {
+      "seq": 5,
+      "manager": "creative",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:38:19+00:00"
+    },
+    {
+      "seq": 6,
+      "manager": "development",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:38:28+00:00"
+    },
+    {
+      "seq": 7,
+      "manager": "qa_security",
+      "decision": "rated",
+      "reasons": [],
+      "at": "2026-12-04T17:38:29+00:00"
+    },
+    {
+      "seq": 8,
+      "manager": "ceo",
+      "decision": "approved",
+      "reasons": [
+        "With a solid score of 60 placing it in the 'good' band and zero vetos, this simple offline habit tracker is approved for development due to its free feasibility and development simplicity. While business and market research disagreed on audience potential, the strong execution path outweighs niche market concerns, and QA security's caution on scalability is manageable since the CTO rates scalability high for an offline-first architecture."
+      ],
+      "at": "2026-12-04T17:38:34+00:00"
+    }
+  ],
+  "score": {
+    "overall": 60,
+    "band": "good",
+    "band_label": {
+      "en": "Good idea: needs improvement",
+      "ar": "فكرة جيدة – تحتاج تحسيناً"
+    },
+    "points": {
+      "problem_importance": 9.0,
+      "audience_potential": 12.0,
+      "differentiation": 4.5,
+      "monetization": 6.0,
+      "development_simplicity": 9.0,
+      "free_feasibility": 10.0,
+      "viral_potential": 3.0,
+      "scalability": 7.0
+    },
+    "evidence_confidence": 0,
+    "veto_reasons": [],
+    "strengths": [
+      "free_feasibility",
+      "development_simplicity"
+    ],
+    "weaknesses": [
+      "differentiation",
+      "viral_potential"
+    ]
+  },
+  "usage": [
+    {
+      "provider": "gemini",
+      "manager": "innovation",
+      "chars_sent": 43,
+      "tokens": 624
+    },
+    {
+      "provider": "cloudflare",
+      "manager": "market_research",
+      "chars_sent": 43,
+      "tokens": 959
+    },
+    {
+      "provider": "gemini",
+      "manager": "business",
+      "chars_sent": 43,
+      "tokens": 987
+    },
+    {
+      "provider": "gemini",
+      "manager": "cto",
+      "chars_sent": 43,
+      "tokens": 707
+    },
+    {
+      "provider": "gemini",
+      "manager": "creative",
+      "chars_sent": 43,
+      "tokens": 898
+    },
+    {
+      "provider": "gemini",
+      "manager": "development",
+      "chars_sent": 43,
+      "tokens": 610
+    },
+    {
+      "provider": "gemini",
+      "manager": "qa_security",
+      "chars_sent": 43,
+      "tokens": 699
+    },
+    {
+      "provider": "gemini",
+      "manager": "ceo",
+      "chars_sent": 43,
+      "tokens": 488
+    }
+  ]
+}

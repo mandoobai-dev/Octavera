@@ -1,0 +1,101 @@
+{
+  "source": "saved real build runs (GitHub Actions)",
+  "apps": [
+    {
+      "name": "MicroHabit Loop",
+      "package": "com.octavera.generated.microhabit_loop",
+      "version": "0.1.0",
+      "status": "built",
+      "tag": "utility",
+      "idea": "A minimalist habit tracker designed around ultra-short, stackable micro-actions that eliminate friction and decision fatigue. It uses a local-first architecture to help users build consistency through tiny daily repetitions without cloud dependencies or notification spam."
+    },
+    {
+      "name": "Dodge Drift",
+      "package": "com.octavera.generated.dodge_drift",
+      "version": "0.1.0",
+      "status": "built",
+      "tag": "game",
+      "idea": "A one-finger arcade game where you slide a small ship left and right to dodge falling rocks that speed up over time. Short rounds, local high score, works offline."
+    },
+    {
+      "name": "Split Quick",
+      "package": "com.octavera.generated.split_quick",
+      "version": "0.1.0",
+      "status": "built",
+      "tag": "utility",
+      "idea": "A tiny offline bill splitter. Enter the total, tip percent and number of people and see each person's share at once. Saves recent splits on the device."
+    },
+    {
+      "name": "Focus Sprints",
+      "package": "com.octavera.generated.focus_sprints",
+      "version": "0.1.1",
+      "status": "built",
+      "tag": "productivity",
+      "idea": "An offline focus timer with short work sprints and breaks plus a simple task list for the day. Counts finished sprints per task and keeps a daily total on the device."
+    }
+  ],
+  "versions": [
+    {
+      "app": "Focus Sprints",
+      "version": "0.1.1",
+      "parent": "0.1.0",
+      "note": "improved by Octavera, APK built"
+    },
+    {
+      "app": "Focus Sprints",
+      "version": "0.1.0",
+      "parent": null,
+      "note": "baseline before the automatic improvement (source only)"
+    },
+    {
+      "app": "MicroHabit Loop",
+      "version": "0.1.0",
+      "parent": null,
+      "note": "first successful build; the first run failed on tests, auto-repair fixed it"
+    },
+    {
+      "app": "Dodge Drift",
+      "version": "0.1.0",
+      "parent": null,
+      "note": "first build, 9 tests passed"
+    },
+    {
+      "app": "Split Quick",
+      "version": "0.1.0",
+      "parent": null,
+      "note": "first successful build"
+    }
+  ],
+  "downloads": [
+    {
+      "name": "octavera-microhabit-loop-debugsigned.apk",
+      "app": "MicroHabit Loop",
+      "bytes": 50082002,
+      "sha": "5e4f2961...00133db"
+    },
+    {
+      "name": "dodge-drift-0.1.0-debugsigned.apk",
+      "app": "Dodge Drift",
+      "bytes": 44723482,
+      "sha": "679c758f...71c2e8a"
+    },
+    {
+      "name": "split-quick-0.1.0-debugsigned.apk",
+      "app": "Split Quick",
+      "bytes": 49426750,
+      "sha": "dcd70763...dd9ae64b"
+    },
+    {
+      "name": "focus-sprints-0.1.0-debugsigned.apk",
+      "app": "Focus Sprints",
+      "bytes": 49065686,
+      "sha": "1444c12d...1976ccd"
+    },
+    {
+      "name": "focus-sprints-0.1.1-debugsigned.apk",
+      "app": "Focus Sprints",
+      "bytes": 49163898,
+      "sha": "3a465777...265531b"
+    }
+  ]
+}

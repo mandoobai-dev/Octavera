@@ -1,0 +1,94 @@
+{
+ "name": "MicroHabit Loop",
+ "summary": "MicroHabit Loop is a minimalist Android app for building consistency through ultra-short, stackable micro-actions without cloud dependencies or notification spam. Built with Flutter, it operates fully offline and free to help busy users eliminate friction and decision fatigue. The app uses local-only storage and organic growth animations to visualize streaks.",
+ "goals": [
+  "Eliminate habit-tracking friction through ultra-low friction one-tap logging.",
+  "Enable habit stacking via a sequence builder.",
+  "Provide local-only data persistence with JSON export capabilities."
+ ],
+ "non_goals": [
+  "Cloud synchronization or cross-device user accounts.",
+  "Push notifications or reminder spam.",
+  "Social sharing or community feeds."
+ ],
+ "stories": [
+  {
+   "id": "US-1",
+   "i_want": "to log micro-habits with a single tap",
+   "so_that": "I can eliminate friction and track my progress instantly without distractions"
+  },
+  {
+   "id": "US-2",
+   "i_want": "a habit stacking sequence builder interface",
+   "so_that": "I can chain micro-actions together into a seamless daily routine"
+  },
+  {
+   "id": "US-3",
+   "i_want": "my habit data stored strictly in local-only storage",
+   "so_that": "I can maintain complete privacy without relying on cloud servers"
+  },
+  {
+   "id": "US-4",
+   "i_want": "JSON data export functionality",
+   "so_that": "I can back up my habit history or analyze my data externally"
+  },
+  {
+   "id": "US-5",
+   "i_want": "a streak visualizer featuring organic growth animations",
+   "so_that": "I can stay motivated by watching my consistency visually bloom over time"
+  },
+  {
+   "id": "US-6",
+   "i_want": "a dark mode-first minimalist user interface",
+   "so_that": "I can use the app comfortably at any time without eye strain or visual clutter"
+  }
+ ],
+ "screens": [
+  {
+   "name": "Today's Loop",
+   "purpose": "Provide ultra-low friction one-tap logging for daily micro-habits and serve as the central hub."
+  },
+  {
+   "name": "Stack Sequence Builder",
+   "purpose": "Allow users to build and organize habit stacking sequences to eliminate decision fatigue."
+  },
+  {
+   "name": "Organic Streak Growth",
+   "purpose": "Display user streaks featuring organic growth animations to motivate consistency."
+  },
+  {
+   "name": "Settings & Data",
+   "purpose": "Manage local-only storage preferences and provide JSON data export functionality."
+  }
+ ],
+ "architecture": {
+  "state": "setState",
+  "storage": "shared_preferences (local JSON, offline)",
+  "models": [
+   "Habit",
+   "HabitLog",
+   "AppSettings"
+  ],
+  "deps": [
+   "intl",
+   "path_provider",
+   "shared_preferences",
+   "uuid"
+  ],
+  "notes": "Local-first architecture storing serialized JSON models via shared_preferences and path_provider for data export."
+ },
+ "repair_rounds": [
+  {
+   "round": 0,
+   "error_files": {
+    "lib/screens/habit_stack_builder_screen.dart": 1,
+    "lib/screens/streak_visualizer_screen.dart": 2
+   }
+  },
+  {
+   "round": 1,
+   "error_files": {}
+  }
+ ],
+ "source": "saved real planning run (GitHub Actions, MicroHabit Loop)"
+}
