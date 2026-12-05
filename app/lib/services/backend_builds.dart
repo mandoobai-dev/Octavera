@@ -54,6 +54,11 @@ class BackendBuilds {
   Future<Map<String, dynamic>> start(Map<String, dynamic> idea) =>
       _call('POST', _u('/api/v1/builds'), {'idea': idea});
 
+  /// Start a build for an idea file that already lives in the repo's scripts/
+  /// folder (for example idea_focussprints.json). The backend validates the name.
+  Future<Map<String, dynamic>> startFromFile(String ideaFile) =>
+      _call('POST', _u('/api/v1/builds'), {'idea_file': ideaFile});
+
   Future<Map<String, dynamic>> status(String buildId) => _call('GET', _u('/api/v1/builds/$buildId'));
 
   Future<Map<String, dynamic>> latest() => _call('GET', _u('/api/v1/builds/latest'));

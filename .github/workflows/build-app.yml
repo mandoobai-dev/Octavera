@@ -94,6 +94,7 @@ jobs:
           pubspec.lock
           pubspec.yaml
           test/golden_test.dart
+          test/resilience_test.dart
           test/start_build_test.dart
           test/goldens/apps_ar.png
           test/goldens/apps_delete_ar.png
@@ -120,6 +121,7 @@ jobs:
           test/goldens/dashboard_ar.png
           test/goldens/dashboard_en.png
           test/goldens/gallery_ar.png
+          test/goldens/generate_blocked_en.png
           test/goldens/gallery_en.png
           test/goldens/generate_ar.png
           test/goldens/generate_en.png

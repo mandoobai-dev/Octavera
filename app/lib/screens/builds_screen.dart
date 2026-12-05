@@ -49,6 +49,7 @@ class _BuildsScreenState extends State<BuildsScreen> {
 
   Map<String, dynamic>? _live;
   Timer? _poll;
+  bool _startingSaved = false;
 
   @override
   void initState() {
@@ -97,6 +98,38 @@ class _BuildsScreenState extends State<BuildsScreen> {
     } catch (_) {
       // One failed poll is not a failed build; try again on the next tick.
       _poll = Timer(widget.pollInterval, _pollLive);
+    }
+  }
+
+  /// Start build for the saved run's app: its idea file lives in scripts/
+  /// (idea_focussprints.json for "Focus Sprints"). Same backend call and the
+  /// same honest errors as the Generate screen's live cards.
+  Future<void> _startSavedBuild(S s, String appName) async {
+    final builds = widget.builds;
+    if (builds == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.builderNeedBackend)));
+      return;
+    }
+    if (_startingSaved) return;
+    setState(() => _startingSaved = true);
+    final ideaFile = 'idea_${appName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}.json';
+    try {
+      await builds.startFromFile(ideaFile);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildStartQueued)));
+      await _refreshLive();
+    } on BuildException catch (e) {
+      if (mounted) {
+        final msg = e.notConfigured
+            ? s.buildStartNoToken
+            : e.busy
+                ? s.buildStartBusy
+                : '${s.buildStartFailed}: ${e.detail}';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${s.buildStartFailed}: $e')));
+    } finally {
+      if (mounted) setState(() => _startingSaved = false);
     }
   }
 
@@ -381,8 +414,8 @@ class _BuildsScreenState extends State<BuildsScreen> {
             const SizedBox(height: 20),
             GradientButton(
               label: s.builderStart,
-              icon: Icons.rocket_launch_outlined,
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.builderNeedBackend))),
+              icon: _startingSaved ? Icons.hourglass_top : Icons.rocket_launch_outlined,
+              onPressed: _startingSaved ? () {} : () => _startSavedBuild(s, b['app'] as String),
             ),
             const SizedBox(height: 16),
             Text(b['source'] as String, style: mono(11, color: AppColors.labelMuted)),

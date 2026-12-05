@@ -294,6 +294,10 @@ class S {
   String get buildStartQueued => isAr ? 'بدأ البناء عبر الخادم' : 'Build started through the backend';
   String get buildStartBusy => isAr ? 'يوجد بناء نشط بالفعل. انتظر انتهاءه أولاً.' : 'A build is already active. Wait for it to finish first.';
   String get buildStartNoToken => isAr ? 'بدء البناء من التطبيق غير مضبوط بعد: رمز GitHub غير موجود على الخادم.' : 'Starting builds from the app is not set up yet: the GitHub token is missing on the backend.';
+  String get resultUnreadable => isAr ? 'تعذّر عرض هذه النتيجة (بيانات غير مكتملة من الخادم).' : 'This result could not be displayed (incomplete data from the backend).';
+  String noScoreLine(String status) => isAr
+      ? 'بلا درجة: فشل أحد المدراء أثناء التقييم (الحالة: $status). لا يمكن بدء البناء.'
+      : 'No score: a manager failed during evaluation (status: $status). A build cannot start.';
   String get buildStartFailed => isAr ? 'تعذّر بدء البناء' : 'Could not start the build';
   String get liveBuildHead => isAr ? 'بناء مباشر' : 'LIVE BUILD';
   String buildStageLabel(String stage) => (isAr ? const {

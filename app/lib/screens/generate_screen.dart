@@ -167,6 +167,8 @@ class _GenerateScreenState extends State<GenerateScreen> {
             const SizedBox(height: 20),
             if (_busy)
               _searchingCard(s)
+            else if (d == null && snap.hasError)
+              Text(s.resultUnreadable, style: const TextStyle(color: AppColors.textSecondary, height: 1.4))
             else if (d == null)
               const Center(child: CircularProgressIndicator())
             else ...[
@@ -174,8 +176,8 @@ class _GenerateScreenState extends State<GenerateScreen> {
               const SizedBox(height: 16),
               SectionHeader(numeral: 'I.', label: s.isAr ? 'الأفكار والنتائج' : 'IDEAS AND SCORES'),
               const SizedBox(height: 12),
-              for (final r in (d['results'] as List).cast<Map<String, dynamic>>()) ...[
-                _card(s, r, live),
+              for (final r in _results(d)) ...[
+                _safeCard(s, r, live),
                 const SizedBox(height: 12),
               ],
             ],
@@ -219,42 +221,76 @@ class _GenerateScreenState extends State<GenerateScreen> {
     );
   }
 
+  /// Result list from a discover response; a missing or malformed list is an
+  /// empty list, never a crash.
+  static List<Map<String, dynamic>> _results(Map<String, dynamic> d) {
+    final raw = d['results'];
+    if (raw is! List) return const [];
+    return [for (final r in raw) if (r is Map<String, dynamic>) r];
+  }
+
+  static Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
+
+  static String _text(Object? v, [String fallback = '']) => v is String ? v : (v == null ? fallback : '$v');
+
+  /// One bad result must never blank the whole screen: if drawing a card
+  /// throws for any reason, show a small readable placeholder for that card.
+  Widget _safeCard(S s, Map<String, dynamic> r, bool live) {
+    try {
+      return _card(s, r, live);
+    } catch (_) {
+      return _cardShell(Text(s.resultUnreadable, style: const TextStyle(color: AppColors.textSecondary, height: 1.4)));
+    }
+  }
+
+  Widget _cardShell(Widget child) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: child,
+      );
+
   Widget _card(S s, Map<String, dynamic> r, bool live) {
-    final idea = r['idea'] as Map<String, dynamic>;
-    final sc = (r['evaluation'] as Map<String, dynamic>)['score'] as Map<String, dynamic>;
-    final label = (sc['band_label'] as Map<String, dynamic>)[s.isAr ? 'ar' : 'en'] as String;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(idea['name'] as String, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-          Text(s.digitsText('${sc['overall']}/100'), style: mono(16, color: AppColors.copper)),
-        ]),
-        const SizedBox(height: 4),
-        Text(label, style: mono(12, color: AppColors.ok)),
-        const SizedBox(height: 8),
-        Text(idea['description'] as String, style: const TextStyle(color: AppColors.textSecondary, height: 1.4)),
+    final idea = _map(r['idea']) ?? const <String, dynamic>{};
+    final eval = _map(r['evaluation']);
+    // The backend sends "score": null (HTTP 200) when a manager failed and no
+    // score could be computed from partial data. That is a normal result.
+    final sc = _map(eval?['score']);
+    final name = _text(idea['name'], '?');
+    final label = _text(_map(sc?['band_label'])?[s.isAr ? 'ar' : 'en']);
+    final competitors = idea['competitors'] is List ? (idea['competitors'] as List).join(', ') : '';
+    return _cardShell(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+        if (sc != null) Text(s.digitsText('${sc['overall']}/100'), style: mono(16, color: AppColors.copper)),
+      ]),
+      const SizedBox(height: 4),
+      if (sc != null)
+        Text(label, style: mono(12, color: AppColors.ok))
+      else
+        Text(s.noScoreLine(_text(eval?['status'], '-')), style: mono(12, color: AppColors.degraded)),
+      const SizedBox(height: 8),
+      Text(_text(idea['description']), style: const TextStyle(color: AppColors.textSecondary, height: 1.4)),
+      if (sc != null) ...[
         const SizedBox(height: 8),
         Text('${s.isAr ? 'ثقة الأدلة' : 'Evidence confidence'}: ${s.digitsText('${sc['evidence_confidence']}')}',
             style: mono(11, color: AppColors.decorativeMuted)),
-        const SizedBox(height: 4),
-        Text('${s.isAr ? 'المنافسون' : 'Competitors'}: ${(idea['competitors'] as List).join(', ')}',
-            style: mono(11, color: AppColors.decorativeMuted)),
-        if (live) ...[
-          const SizedBox(height: 12),
-          GradientButton(
-            key: Key('start-build-${idea['name']}'),
-            onPressed: _startingBuild ? () {} : () => _startBuild(s, idea),
-            icon: _startingBuild ? Icons.hourglass_top : Icons.build,
-            label: s.builderStart,
-          ),
-        ],
-      ]),
-    );
+      ],
+      const SizedBox(height: 4),
+      Text('${s.isAr ? 'المنافسون' : 'Competitors'}: $competitors', style: mono(11, color: AppColors.decorativeMuted)),
+      // A build needs a scored idea; an unscored (blocked) one cannot start.
+      if (live && sc != null) ...[
+        const SizedBox(height: 12),
+        GradientButton(
+          key: Key('start-build-$name'),
+          onPressed: _startingBuild ? () {} : () => _startBuild(s, idea),
+          icon: _startingBuild ? Icons.hourglass_top : Icons.build,
+          label: s.builderStart,
+        ),
+      ],
+    ]));
   }
 }

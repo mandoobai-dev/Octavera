@@ -21,7 +21,29 @@ import 'theme.dart';
 /// Arabic speaker); full RTL comes from the locale automatically.
 final localeNotifier = ValueNotifier<Locale>(const Locale('ar'));
 
-void main() => runApp(const OctaveraApp());
+/// Release builds paint a bare grey box when a widget throws while building.
+/// Show a readable message instead (both languages, no locale needed), so a
+/// bad response can never leave a silent blank screen again.
+Widget readableErrorBuilder(FlutterErrorDetails details) => Material(
+      color: const Color(0xFF1A0F14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(
+            'Something went wrong while showing this screen. Go back and try again.\n'
+            'حدث خطأ أثناء عرض هذه الشاشة. ارجع وحاول مرة أخرى.\n\n'
+            '${details.exceptionAsString()}',
+            style: const TextStyle(color: Color(0xFFF2ECE6), fontSize: 13, height: 1.4),
+          ),
+        ),
+      ),
+    );
+
+void main() {
+  ErrorWidget.builder = readableErrorBuilder;
+  runApp(const OctaveraApp());
+}
 
 class OctaveraApp extends StatelessWidget {
   const OctaveraApp({super.key});
