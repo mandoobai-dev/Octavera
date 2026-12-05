@@ -76,6 +76,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      - name: Install the stable debug signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.OCTAVERA_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::OCTAVERA_DEBUG_KEYSTORE_B64 is not set; without it the APK gets a random signature and cannot install over the previous one."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -i 'SHA-256'
       - name: Build the generated project
         run: |
           set -u
@@ -120,3 +132,11 @@ jobs:
             pubget.txt
             apksigner.txt
           if-no-files-found: ignore
+      - name: Fail when the generated app did not compile
+        if: always()
+        run: |
+          ok="$(cat build_ok.txt 2>/dev/null || echo 0)"
+          if [ "$ok" != "1" ]; then
+            echo "The generated app did not compile; see build.txt and BUILD_REPORT.md."
+            exit 1
+          fi

@@ -174,6 +174,18 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Install the stable debug signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.OCTAVERA_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::OCTAVERA_DEBUG_KEYSTORE_B64 is not set; without it the APK gets a random signature and cannot install over the previous one."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -i 'SHA-256'
+
       - name: Generate Android scaffold (keeps our Dart sources)
         run: |
           mkdir -p /tmp/keep
@@ -203,8 +215,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release
-      - run: flutter build appbundle --release
+      - run: flutter build apk --release --build-number=$GITHUB_RUN_NUMBER
+      - run: flutter build appbundle --release --build-number=$GITHUB_RUN_NUMBER
 
       - name: Validate artifacts and write build report
         run: |
@@ -223,14 +235,14 @@ jobs:
           sha256sum octavera-release.aab > octavera-release.aab.sha256
           {
             echo "App: octavera (package dev.mandoobai.octavera)"
-            echo "Version: 0.1.0"
+            echo "Version: 0.1.0+$GITHUB_RUN_NUMBER"
             echo "Built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "Commit: $GITHUB_SHA"
             echo "APK size bytes: $(stat -c %s octavera-release.apk)"
             echo "APK SHA-256: $(cut -d' ' -f1 octavera-release.apk.sha256)"
             echo "AAB size bytes: $(stat -c %s octavera-release.aab)"
             echo "AAB SHA-256: $(cut -d' ' -f1 octavera-release.aab.sha256)"
-            echo "Signing: debug key (Flutter default). Store upload needs a real upload key later."
+            echo "Signing: stable debug key (secret OCTAVERA_DEBUG_KEYSTORE_B64); same signature every build, so updates install over older installs. Store upload needs a real upload key later."
             echo "Steps passed: pub get, analyze, test, build apk, build appbundle, zip integrity"
           } | tee build_report.txt
 
