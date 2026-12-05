@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:octavera/data/sample_data.dart';
 import 'package:octavera/data/scoring.dart' as scoring;
 import 'package:octavera/main.dart';
+import 'package:octavera/screens/system_screens.dart';
 import 'package:octavera/widgets/manager_card.dart';
 
 void setLocale(String code) => localeNotifier.value = Locale(code);
@@ -15,7 +17,13 @@ void tallSurface(WidgetTester tester) {
 }
 
 void main() {
-  setUp(() => setLocale('en'));
+  setUp(() {
+    setLocale('en');
+    // The root bundle caches asset futures per test zone; a cached future
+    // from an earlier test never completes inside a later one, which left a
+    // loading spinner animating forever. Clear the cache per test.
+    rootBundle.clear();
+  });
 
   testWidgets('scoring port: sample idea scores match the backend formulas', (tester) async {
     // Medians 8,7,6,6,9,9,5,7 -> points 12,10.5,9,9,9,9,5,7 = 70.5,
@@ -36,7 +44,7 @@ void main() {
       'Total ideas', 'Approved ideas', 'Rejected ideas', 'Apps generated',
       'Successful builds', 'Failed builds', 'Active manager tasks',
     ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
+      expect(find.text(label.toUpperCase()), findsOneWidget, reason: label);
     }
     expect(find.text('LATEST IDEAS'), findsOneWidget);
     expect(find.text('Water Reminder'), findsOneWidget);
@@ -66,7 +74,7 @@ void main() {
     expect(find.text('Long-term scalability'), findsOneWidget);
     expect(find.text('12'), findsOneWidget); // criterion points (value)
     expect(find.text('15'), findsNWidgets(4)); // weights of the four 15-point criteria
-    expect(find.text('Business Director: Reject'), findsOneWidget); // votes
+    expect(find.text('BUSINESS DIRECTOR: REJECT'), findsOneWidget); // votes
     expect(find.text('Weak monetization'), findsOneWidget);
     expect(find.text('Many free competitors'), findsOneWidget);
     expect(find.text('RECOMMENDATION'), findsOneWidget);
@@ -88,13 +96,95 @@ void main() {
     expect(find.text('فكرة قوية: مرشحة للتطوير'), findsWidgets);
   });
 
-  testWidgets('unbuilt screens are honest placeholders, not fake content', (tester) async {
+  testWidgets('builds tab shows the saved real plan, labelled as saved', (tester) async {
     tallSurface(tester);
     await tester.pumpWidget(const OctaveraApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Builds'));
     await tester.pumpAndSettle();
-    expect(find.text('Not built yet'), findsOneWidget);
-    expect(find.textContaining('later milestone'), findsOneWidget);
+    expect(find.text('MicroHabit Loop'), findsOneWidget); // real saved plan
+    expect(find.text('SAVED RUN'), findsOneWidget); // honest label
+    expect(find.text('USER STORIES'), findsOneWidget);
+    expect(find.text('US-1'), findsOneWidget);
+  });
+
+  testWidgets('downloads: details shows the app idea, delete removes the row', (tester) async {
+    tallSurface(tester);
+    await tester.pumpWidget(const OctaveraApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apps'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+    expect(find.text('octavera-microhabit-loop-debugsigned.apk'), findsOneWidget);
+    // details (i) shows the real idea of the app
+    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.pumpAndSettle();
+    expect(find.text('THE IDEA'), findsOneWidget);
+    expect(find.textContaining('minimalist habit tracker'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 100)); // tap above the sheet to dismiss it
+    await tester.pumpAndSettle();
+    // delete (x) removes the row from the list
+    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.pumpAndSettle();
+    expect(find.text('octavera-microhabit-loop-debugsigned.apk'), findsNothing);
+    expect(find.textContaining('Removed from the list'), findsOneWidget);
+  });
+
+  testWidgets('providers screen shows the real chain and saved usage', (tester) async {
+    tallSurface(tester);
+    await tester.pumpWidget(const OctaveraApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Providers'));
+    await tester.pumpAndSettle();
+    expect(find.text('FALLBACK CHAIN'), findsOneWidget);
+    expect(find.text('Gemini'), findsOneWidget);
+    expect(find.text('Ollama'), findsOneWidget);
+    expect(find.text('17 calls · 20076 tokens'), findsOneWidget); // real saved usage
+    expect(find.text('SAVED RUN'), findsOneWidget);
+  });
+
+  testWidgets('settings screen: language switch works, rest is honest info', (tester) async {
+    tallSurface(tester);
+    backendHealthChecker = () async => '0.1.0'; // stub: no network in tests
+    addTearDown(() => backendHealthChecker = defaultBackendHealthCheck);
+    await tester.pumpWidget(const OctaveraApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('APP VERSION'), findsOneWidget);
+    expect(find.textContaining('Connected: backend is live'), findsOneWidget); // live backend (stubbed health check)
+    expect(find.text('debug-signed'), findsOneWidget);
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    expect(localeNotifier.value.languageCode, 'ar');
+  });
+
+  testWidgets('logs screen shows the saved real build log', (tester) async {
+    tallSurface(tester);
+    await tester.pumpWidget(const OctaveraApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logs'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('apk: app-release.apk 49,163,898 bytes'), findsOneWidget);
+    expect(find.text('SAVED RUN'), findsOneWidget);
+  });
+
+  testWidgets('apps tab shows the saved real apps, labelled as saved', (tester) async {
+    tallSurface(tester);
+    await tester.pumpWidget(const OctaveraApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apps'));
+    await tester.pumpAndSettle();
+    expect(find.text('SAVED RUN'), findsOneWidget); // honest label
+    expect(find.text('MicroHabit Loop'), findsOneWidget);
+    expect(find.text('Dodge Drift'), findsOneWidget);
+    expect(find.text('Focus Sprints'), findsOneWidget);
   });
 }

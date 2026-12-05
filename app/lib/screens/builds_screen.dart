@@ -15,7 +15,8 @@ const buildAsset = 'assets/data/build_result.json';
 /// Builds tab (M8 step c): three sections in the DESIGN_SPEC style.
 /// Planning shows the saved MicroHabit Loop plan, Builder shows the saved
 /// Focus Sprints artifacts, Progress shows the saved build run 47439369925.
-/// Every section is labelled as a saved run; no live backend exists yet.
+/// Every section is labelled as a saved run; build execution runs on GitHub
+/// Actions (in-app triggering needs a GitHub token on the backend, not set yet).
 class BuildsScreen extends StatefulWidget {
   const BuildsScreen({super.key, this.initialTab = 0, this.initialProgressTab = 0, this.planJson, this.buildJson});
 

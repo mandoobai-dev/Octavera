@@ -13,7 +13,7 @@ const appsAsset = 'assets/data/apps_result.json';
 /// Apps tab (M8 step c, group 3): My Applications, Version History and
 /// Downloads from the saved real runs (MicroHabit Loop, Dodge Drift, Split
 /// Quick, Focus Sprints). All labelled as saved runs; downloads themselves
-/// need the hosted backend, so rows only show the real file facts.
+/// need builds stored on the service, so rows only show the real file facts.
 class AppsScreen extends StatefulWidget {
   const AppsScreen({super.key, this.initialTab = 0, this.json});
 

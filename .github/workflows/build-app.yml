@@ -64,6 +64,7 @@ jobs:
           assets/fonts/OFL.inter.txt
           assets/fonts/OFL.jetbrainsmono.txt
           lib/data/sample_data.dart
+          lib/config.dart
           lib/data/scoring.dart
           lib/l10n.dart
           lib/main.dart

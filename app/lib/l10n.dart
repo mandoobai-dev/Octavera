@@ -57,7 +57,7 @@ class S {
   String get providerLabel => isAr ? 'المزود' : 'PROVIDER';
   String get lastRunLabel => isAr ? 'آخر تشغيل' : 'LAST RUN';
   String get never => isAr ? 'لم يعمل بعد' : 'never';
-  String get statusOk => isAr ? 'يعمل' : 'Operational';
+  String get statusOk => isAr ? 'يعمل' : 'Working';
   String get statusDegraded => isAr ? 'متدهور' : 'Degraded';
   String get statusIdle => isAr ? 'خامل' : 'Idle';
   String statusLabel(String key) => switch (key) {
@@ -158,6 +158,144 @@ class S {
       : 'This screen is planned for a later milestone. Milestone 1 delivers the interface shell, dashboard, managers and scoring report.';
   String get galleryTitle => isAr ? 'معرض مكونات التصميم' : 'DESIGN GALLERY';
   String get liveDataNote => isAr
-      ? 'البيانات الحية تبدأ عند ربط الواجهة بالخادم.'
-      : 'Live data starts when the app is connected to the backend.';
+      ? 'أرقام تجريبية؛ البيانات الحية تظهر في شاشة التوليد.'
+      : 'Sample numbers; live data shows on the Generate screen.';
+
+  // Design gallery strings (M8 step a)
+  String get gStepper => isAr ? 'مراحل البناء' : 'BUILD STEPPER';
+  String get gArtifacts => isAr ? 'ملفات التنزيل' : 'ARTIFACT ROWS';
+  String get gQuota => isAr ? 'حصص المزودين' : 'PROVIDER QUOTAS';
+  String get gSources => isAr ? 'مصادر البحث' : 'RESEARCH SOURCES';
+  String get gProjects => isAr ? 'تطبيقاتي' : 'PROJECT CARDS';
+  String get gControls => isAr ? 'الشرائح والتبويبات' : 'CHIPS AND TABS';
+  String get gHeader => isAr ? 'ترويسة الصفحة' : 'PAGE HEADER';
+  String get gNav => isAr ? 'شريط التنقل' : 'BOTTOM NAV';
+  String get headerSub => isAr ? 'حالة كل مدير وفكرة وبناء.' : 'Status of every manager, idea and build.';
+  String get stepPlan => isAr ? 'التخطيط' : 'Planning';
+  String get stepGenerate => isAr ? 'توليد الشيفرة' : 'Generating code';
+  String get stepAnalyze => isAr ? 'التحليل والاختبار' : 'Analyze and test';
+  String get stepBuild => isAr ? 'بناء APK' : 'Building APK';
+  String get stepPackage => isAr ? 'التغليف' : 'Packaging';
+  String get artApk => isAr ? 'ملف APK' : 'APK file';
+  String get artZip => isAr ? 'الشيفرة المصدرية ZIP' : 'Source ZIP';
+  String get signDebug => isAr ? 'موقّع بمفتاح التجربة' : 'debug-signed';
+  String get versionLabel => isAr ? 'الإصدار' : 'VERSION';
+  String get rateLimit => isAr ? 'حد الاستخدام' : 'rate-limited';
+  String get sourceName1 => isAr ? 'مستودعات GitHub' : 'GitHub repositories';
+  String get sourceName2 => isAr ? 'مناقشات Hacker News' : 'Hacker News threads';
+  String get lastFetch => isAr ? 'آخر جلب' : 'last fetch';
+  String get chipAll => isAr ? 'الكل' : 'All';
+  String get chipApproved => isAr ? 'معتمدة' : 'Approved';
+  String get chipRejected => isAr ? 'مرفوضة' : 'Rejected';
+  String get tabLog => isAr ? 'السجل' : 'Log';
+  String get tabHistory => isAr ? 'التاريخ' : 'History';
+  String get projBuilt => isAr ? 'تم البناء' : 'Built';
+  String get projBuilding => isAr ? 'قيد البناء' : 'Building';
+  String get kb => isAr ? 'م.ب' : 'MB';
+
+  // Step (b): page headers, hints, generate card
+  String get eyebrow => isAr ? 'مصنع التطبيقات الذكي' : 'AI App Factory';
+  String get managersSub => isAr ? 'ثمانية أدوار وحالة مشروع واحدة مشتركة.' : 'Eight roles, one shared project state.';
+  String get managersHead => isAr ? 'مدراء الذكاء' : 'AI Managers';
+  String get overview => isAr ? 'نظرة عامة' : 'Overview';
+  String get generateTitle => isAr ? 'ولّد أفكاراً' : 'Generate ideas';
+  String get generateSub => isAr ? 'شغّل الاكتشاف مع المدراء الثمانية' : 'Run discovery with the 8 managers';
+  String get hintTotal => isAr ? 'المجموع' : 'total';
+  String get hintApproved => isAr ? 'من المدير التنفيذي' : 'by CEO';
+  String get hintRejected => isAr ? 'فيتو أو درجة منخفضة' : 'vetoed or low';
+  String get hintApps => isAr ? 'APK و ZIP' : 'apk + zip';
+  String get hintOk => isAr ? 'من ٧' : 'of 7';
+  String get hintFailed => isAr ? 'أُعيدت المحاولة' : 'retried';
+  String get hintTasks => isAr ? 'قيد التنفيذ الآن' : 'running now';
+
+  // M8 step (c): Builds tab (planning, builder, live progress)
+  String get buildsSub => isAr
+      ? 'التخطيط والبناء والتقدم، من تشغيل حقيقي محفوظ.'
+      : 'Planning, building and progress, from a saved real run.';
+  String get savedRunTag => isAr ? 'تشغيل محفوظ' : 'SAVED RUN';
+  String get tabPlanning => isAr ? 'التخطيط' : 'Planning';
+  String get tabBuilder => isAr ? 'المنشئ' : 'Builder';
+  String get tabProgress => isAr ? 'التقدم' : 'Progress';
+  String get planGoals => isAr ? 'الأهداف' : 'GOALS';
+  String get planNonGoals => isAr ? 'خارج النطاق' : 'NON-GOALS';
+  String get planStories => isAr ? 'قصص المستخدم' : 'USER STORIES';
+  String get planScreens => isAr ? 'الشاشات' : 'SCREENS';
+  String get planArch => isAr ? 'البنية التقنية' : 'ARCHITECTURE';
+  String get archState => isAr ? 'الحالة' : 'state';
+  String get archStorage => isAr ? 'التخزين' : 'storage';
+  String get archModels => isAr ? 'النماذج' : 'models';
+  String get archDeps => isAr ? 'الحزم' : 'dependencies';
+  String get archNotes => isAr ? 'ملاحظات' : 'notes';
+  String get stepTest => isAr ? 'الاختبار' : 'Testing';
+  String get doneLabel => isAr ? 'تم' : 'done';
+  String get versionsLabel => isAr ? 'الإصدارات' : 'VERSIONS';
+  String get builderHead => isAr ? 'منشئ التطبيقات' : 'App builder';
+  String get builderSub => isAr
+      ? 'من فكرة معتمدة إلى APK موقّع، يديره المدراء.'
+      : 'From an approved idea to a signed APK, run by the managers.';
+  String get builderStart => isAr ? 'ابدأ البناء' : 'Start build';
+  String get builderNeedBackend => isAr
+      ? 'بدء البناء من التطبيق يحتاج رمز GitHub على الخادم (غير مضبوط بعد). البناء يعمل حالياً من GitHub Actions.'
+      : 'Starting a build from the app needs a GitHub token on the backend (not set yet). Builds currently run from GitHub Actions.';
+  String get repairRoundsLabel => isAr ? 'جولات الإصلاح الآلي' : 'AUTO-REPAIR ROUNDS';
+  String repairRoundLine(int round, int errors) => isAr
+      ? 'الجولة ${digits(round)}: ${digits(errors)} أخطاء متبقية'
+      : 'round $round: $errors errors left';
+  String get runIdLabel => isAr ? 'التشغيل' : 'RUN';
+  String get appsSub => isAr
+      ? 'كل تطبيق مولّد وإصداراته وملفاته، من تشغيلات حقيقية محفوظة.'
+      : 'Every generated app, its versions and files, from saved real runs.';
+  String get tabApps => isAr ? 'التطبيقات' : 'Apps';
+  String get tabVersions => isAr ? 'الإصدارات' : 'Versions';
+  String get tabDownloads => isAr ? 'التنزيلات' : 'Downloads';
+  String get downloadsNeedBackend => isAr
+      ? 'لا توجد نسخ مخزنة على الخدمة بعد؛ التنزيل من داخل التطبيق يبدأ بعد أول بناء عبر الخادم. ملفات APK التجريبية سُلّمت كروابط ملفات خاصة.'
+      : 'No builds are stored on the service yet; in-app downloads start after the first build through the backend. Test APKs were delivered as private file links.';
+  String get parentLabel => isAr ? 'الإصدار الأم' : 'parent';
+  String get ideaLabel => isAr ? 'الفكرة' : 'THE IDEA';
+  String get deletedFromList => isAr
+      ? 'حُذف من القائمة هنا. حذف الملفات المخزنة يحتاج الخادم.'
+      : 'Removed from the list here. Deleting the stored files needs the backend.';
+  String get closeLabel => isAr ? 'إغلاق' : 'Close';
+  // M8 step (c) group 4: Settings, Providers, Logs
+  String get providersSub => isAr
+      ? 'سلسلة التبديل المجانية، ومن أجاب فعلاً في آخر تشغيل محفوظ.'
+      : 'The free fallback chain, and who actually answered in the last saved run.';
+  String get chainLabel => isAr ? 'سلسلة التبديل' : 'FALLBACK CHAIN';
+  String get lastRunUsage => isAr ? 'استهلاك آخر تشغيل محفوظ' : 'LAST SAVED RUN USAGE';
+  String get providerKeysNote => isAr
+      ? 'مفاتيح API تعيش في بيئة الخادم فقط، وليست في التطبيق أبداً.'
+      : 'API keys live in the backend environment only, never in the app.';
+  String get providerFallbackNote => isAr
+      ? 'حد الاستخدام أو الامتلاء ينقل الطلب إلى المزود التالي في السلسلة.'
+      : 'A rate limit or quota answer moves the request to the next provider down the chain.';
+  String get providerLiveNote => isAr
+      ? 'حالة الخادم الحية تظهر في الإعدادات، قسم الخادم.'
+      : 'Live backend status shows in Settings, backend section.';
+  String callsLine(int calls, int tokens) => isAr
+      ? '${digits(calls)} نداءً · ${digits(tokens)} رمزاً'
+      : '$calls calls · $tokens tokens';
+  String get settingsSub => isAr ? 'اللغة والمظهر ومعلومات التطبيق.' : 'Language, appearance and app info.';
+  String get themeLabel => isAr ? 'المظهر' : 'Appearance';
+  String get darkOnly => isAr ? 'داكن فقط، حسب مواصفة التصميم.' : 'Dark only, per the design spec.';
+  String get backendLabel => isAr ? 'الخادم' : 'BACKEND';
+  String get backendChecking => isAr ? 'يفحص الاتصال بالخادم…' : 'Checking the backend…';
+  String backendLiveOk(String version) => isAr
+      ? 'متصل: الخادم يعمل (الإصدار ${digitsText(version)}).'
+      : 'Connected: backend is live (version $version).';
+  String get backendUnreachable => isAr
+      ? 'لا يمكن الوصول للخادم الآن؛ الخدمة المجانية قد تكون نائمة. أعد المحاولة بعد دقيقة.'
+      : 'Backend unreachable right now; the free service may be sleeping. Try again in a minute.';
+  String get signingLabel => isAr ? 'التوقيع' : 'SIGNING';
+  String get appVersionLabel => isAr ? 'إصدار التطبيق' : 'APP VERSION';
+  String get logsSub => isAr ? 'سجل محفوظ من آخر تشغيل بناء حقيقي.' : 'Saved log of the last real build run.';
+  String tagLabel(String key) => (isAr ? const {
+        'game': 'لعبة',
+        'utility': 'أداة',
+        'productivity': 'إنتاجية',
+      } : const {
+        'game': 'game',
+        'utility': 'utility',
+        'productivity': 'productivity',
+      })[key] ?? key;
 }

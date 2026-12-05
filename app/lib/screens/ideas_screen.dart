@@ -92,7 +92,7 @@ class _IdeasScreenState extends State<IdeasScreen> {
               const SizedBox(height: 12),
             ],
             Text(
-              s.isAr ? 'هذه نتائج تشغيل حقيقي محفوظ (GitHub Actions). لا يوجد خادم حي بعد.' : 'These are results of a saved real run (GitHub Actions). No live backend yet.',
+              s.isAr ? 'هذه نتائج تشغيل حقيقي محفوظ (GitHub Actions). النتائج الحية الجديدة تظهر في شاشة التوليد.' : 'These are results of a saved real run (GitHub Actions). New live results appear on the Generate screen.',
               style: mono(11, color: AppColors.labelMuted),
             ),
           ],

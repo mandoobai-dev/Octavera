@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/gradient_button.dart';
@@ -13,12 +14,12 @@ import '../widgets/spec_components.dart';
 
 const discoverAsset = 'assets/data/discover_result.json';
 
-/// Generate screen (after M3). Calls the backend POST /api/v1/discover when a
-/// backend URL is set. No backend is hosted yet, so by default it says "not
-/// connected" and shows the last REAL run (GitHub Actions run #1 of the
-/// discovery workflow), clearly labelled as a saved run.
+/// Generate screen (after M3). Calls the live backend POST /api/v1/discover;
+/// the URL defaults to the hosted Render service (kBackendBaseUrl) and stays
+/// editable. Before the first live call it shows the last REAL run (GitHub
+/// Actions run #1 of the discovery workflow), clearly labelled as a saved run.
 class GenerateScreen extends StatefulWidget {
-  const GenerateScreen({super.key, this.json, this.initialUrl = ''});
+  const GenerateScreen({super.key, this.json, this.initialUrl = kBackendBaseUrl});
   final String? json;
   final String initialUrl;
 
@@ -38,7 +39,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
   Future<void> _run(S s) async {
     final base = _url.text.trim();
     if (base.isEmpty) {
-      setState(() => _error = s.isAr ? 'غير متصل: لا يوجد خادم مضبوط. أدخل عنوان الخادم أو شغّل مسار الاكتشاف على GitHub.' : 'Not connected: no backend URL set. Enter a backend URL or run the discovery workflow on GitHub.');
+      setState(() => _error = s.isAr ? 'أدخل عنوان الخادم أولاً.' : 'Enter the backend URL first.');
       return;
     }
     setState(() { _busy = true; _error = null; });
@@ -80,7 +81,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
               keyboardType: TextInputType.url,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                labelText: s.isAr ? 'عنوان الخادم (اختياري)' : 'Backend URL (optional)',
+                labelText: s.isAr ? 'عنوان الخادم' : 'Backend URL',
                 hintText: 'https://...',
                 filled: true,
                 fillColor: AppColors.surface,

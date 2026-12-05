@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../l10n.dart';
 import '../main.dart' show localeNotifier;
 import '../theme.dart';
@@ -142,8 +144,9 @@ class ProvidersScreen extends StatelessWidget {
 }
 
 /// Settings screen (M8 step c, group 4). Language switching is real and works
-/// today; the rest is honest info (dark-only theme, no hosted backend, debug
-/// signing, app version from pubspec).
+/// today; the backend card is a LIVE health check against the hosted service;
+/// the rest is honest info (dark-only theme, debug signing, app version from
+/// pubspec).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -191,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 20),
         SectionHeader(numeral: 'III.', label: s.backendLabel),
         const SizedBox(height: 12),
-        _infoCard(s.backendNotHosted),
+        const BackendHealthCard(),
         const SizedBox(height: 20),
         SectionHeader(numeral: 'IV.', label: s.signingLabel),
         const SizedBox(height: 12),
@@ -225,6 +228,65 @@ class SettingsScreen extends StatelessWidget {
         ),
         child: Text(text, style: const TextStyle(fontSize: 14, height: 1.4)),
       );
+}
+
+/// Injectable health check for the Settings backend card: returns the backend
+/// version string when the service answers /health, null otherwise. Tests
+/// replace it with a stub so no test makes a real network call.
+Future<String?> Function() backendHealthChecker = defaultBackendHealthCheck;
+
+Future<String?> defaultBackendHealthCheck() async {
+  try {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final req = await client.getUrl(Uri.parse('$kBackendBaseUrl/health'));
+    final res = await req.close().timeout(const Duration(seconds: 8));
+    final body = await res.transform(utf8.decoder).join();
+    client.close();
+    if (res.statusCode != 200) return null;
+    final v = (jsonDecode(body) as Map<String, dynamic>)['version'];
+    return v is String && v.isNotEmpty ? v : 'ok';
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Live backend status card (Settings > BACKEND). Really pings /health.
+class BackendHealthCard extends StatelessWidget {
+  const BackendHealthCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return FutureBuilder<String?>(
+      future: backendHealthChecker(),
+      builder: (context, snap) {
+        final checking = snap.connectionState != ConnectionState.done;
+        final live = !checking && snap.data != null;
+        final color = live ? AppColors.ok : AppColors.degraded;
+        final text = checking
+            ? s.backendChecking
+            : live
+                ? s.backendLiveOk(snap.data!)
+                : s.backendUnreachable;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.45)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: TextStyle(fontSize: 14, height: 1.4, color: color)),
+            const SizedBox(height: 4),
+            Text(kBackendBaseUrl,
+                textDirection: TextDirection.ltr,
+                style: mono(11, color: AppColors.textSecondary)),
+          ]),
+        );
+      },
+    );
+  }
 }
 
 /// Logs screen (M8 step c, group 4): the saved log of the last real build

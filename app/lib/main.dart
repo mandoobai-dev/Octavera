@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'widgets/spec_components.dart';
+import 'screens/ideas_screen.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/sample_data.dart';
 import 'l10n.dart';
+import 'screens/apps_screen.dart';
+import 'screens/builds_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/gallery_screen.dart';
+import 'screens/generate_screen.dart';
+import 'screens/research_screen.dart';
 import 'screens/later_screen.dart';
 import 'screens/managers_screen.dart';
 import 'screens/score_detail_screen.dart';
+import 'screens/system_screens.dart';
 import 'theme.dart';
 
 /// UI language, switchable from the drawer. Arabic by default (owner is an
@@ -62,25 +69,21 @@ class _HomeShellState extends State<HomeShell> {
         onOpenIdea: (idea) => _openIdea(context, idea),
         onSampleReport: () => _openIdea(context, sampleIdeas.first),
       ),
-      LaterScreen(title: s.navIdeas),
+      const IdeasScreen(),
       const ManagersScreen(),
-      LaterScreen(title: s.navBuilds),
-      LaterScreen(title: s.navApps),
+      const BuildsScreen(),
+      const AppsScreen(),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(s.appTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(backgroundColor: Colors.transparent, scrolledUnderElevation: 0, toolbarHeight: 44),
       drawer: const AppDrawer(),
-      body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _index,
+      body: GlowBackground(child: SafeArea(child: IndexedStack(index: _index, children: pages))),
+      bottomNavigationBar: AppNavBar(
+        index: _index,
         onTap: (i) => setState(() => _index = i),
-        items: [
-          BottomNavigationBarItem(icon: const Icon(Icons.home_outlined), label: s.navHome),
-          BottomNavigationBarItem(icon: const Icon(Icons.lightbulb_outline), label: s.navIdeas),
-          BottomNavigationBarItem(icon: const Icon(Icons.groups_outlined), label: s.navManagers),
-          BottomNavigationBarItem(icon: const Icon(Icons.build_outlined), label: s.navBuilds),
-          BottomNavigationBarItem(icon: const Icon(Icons.apps_outlined), label: s.navApps),
-        ],
+        labels: [s.navHome, s.navIdeas, s.navManagers, s.navBuilds, s.navApps],
+        icons: const [Icons.home_outlined, Icons.lightbulb_outline, Icons.groups_outlined, Icons.build_outlined, Icons.apps_outlined],
       ),
     );
   }
@@ -104,7 +107,7 @@ class AppDrawer extends StatelessWidget {
               children: [
                 Text(s.appTitle, style: Theme.of(context).textTheme.headlineLarge),
                 const SizedBox(height: 6),
-                Text('v0.1.0 · Milestone 1', style: mono(12, color: AppColors.textSecondary)),
+                Text('v0.3.0 · Milestone 3', style: mono(12, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -144,19 +147,44 @@ class AppDrawer extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: Text(s.isAr ? 'توليد الأفكار' : 'Generate ideas'),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GenerateScreen()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.travel_explore_outlined),
+            title: Text(s.isAr ? 'مصادر البحث' : 'Research sources'),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ResearchScreen()));
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: Text(s.drawerSettings),
-            onTap: () => _openLater(context, s.drawerSettings),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+            },
           ),
           ListTile(
             leading: const Icon(Icons.hub_outlined),
             title: Text(s.drawerProviders),
-            onTap: () => _openLater(context, s.drawerProviders),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProvidersScreen()));
+            },
           ),
           ListTile(
             leading: const Icon(Icons.receipt_long_outlined),
             title: Text(s.drawerLogs),
-            onTap: () => _openLater(context, s.drawerLogs),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LogsScreen()));
+            },
           ),
         ],
       ),
