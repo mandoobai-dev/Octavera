@@ -11,10 +11,10 @@ import 'screens/dashboard_screen.dart';
 import 'screens/gallery_screen.dart';
 import 'screens/generate_screen.dart';
 import 'screens/research_screen.dart';
-import 'screens/later_screen.dart';
 import 'screens/managers_screen.dart';
 import 'screens/score_detail_screen.dart';
 import 'screens/system_screens.dart';
+import 'services/backend_builds.dart';
 import 'theme.dart';
 
 /// UI language, switchable from the drawer. Arabic by default (owner is an
@@ -71,7 +71,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
       const IdeasScreen(),
       const ManagersScreen(),
-      const BuildsScreen(),
+      BuildsScreen(builds: BackendBuilds()),
       const AppsScreen(),
     ];
     return Scaffold(
@@ -191,10 +191,4 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
-  void _openLater(BuildContext context, String title) {
-    Navigator.of(context).pop();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: LaterScreen(title: title))),
-    );
-  }
 }

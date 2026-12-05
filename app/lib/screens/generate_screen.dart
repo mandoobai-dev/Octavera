@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../config.dart';
 import '../l10n.dart';
+import '../services/backend_builds.dart';
 import '../theme.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/section_header.dart';
@@ -18,10 +19,22 @@ const discoverAsset = 'assets/data/discover_result.json';
 /// the URL defaults to the hosted Render service (kBackendBaseUrl) and stays
 /// editable. Before the first live call it shows the last REAL run (GitHub
 /// Actions run #1 of the discovery workflow), clearly labelled as a saved run.
+///
+/// While a new search runs, the previous banner and results clear immediately
+/// and a "searching and filtering" card shows until the new result lands; the
+/// live banner returns only with the new result. Each live idea card carries a
+/// real Start build button (POST /api/v1/builds via [BackendBuilds]).
+///
+/// [discoverFetcher] and [builds] are injectable so widget tests never touch
+/// the network.
 class GenerateScreen extends StatefulWidget {
-  const GenerateScreen({super.key, this.json, this.initialUrl = kBackendBaseUrl});
+  const GenerateScreen({super.key, this.json, this.initialUrl = kBackendBaseUrl, this.discoverFetcher, this.builds});
   final String? json;
   final String initialUrl;
+
+  /// (url) -> decoded discover response. Injectable for tests.
+  final Future<Map<String, dynamic>> Function(Uri url)? discoverFetcher;
+  final BackendBuilds? builds;
 
   @override
   State<GenerateScreen> createState() => _GenerateScreenState();
@@ -30,6 +43,7 @@ class GenerateScreen extends StatefulWidget {
 class _GenerateScreenState extends State<GenerateScreen> {
   late final TextEditingController _url = TextEditingController(text: widget.initialUrl);
   bool _busy = false;
+  bool _startingBuild = false;
   String? _error;
   Map<String, dynamic>? _live;
 
@@ -42,20 +56,58 @@ class _GenerateScreenState extends State<GenerateScreen> {
       setState(() => _error = s.isAr ? 'أدخل عنوان الخادم أولاً.' : 'Enter the backend URL first.');
       return;
     }
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+      _live = null; // clear the previous banner and results immediately
+    });
     try {
-      final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-      final req = await c.postUrl(Uri.parse('${base.replaceAll(RegExp(r'/+$'), '')}/api/v1/discover'));
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'category': 'personal_organization', 'count': 2}));
-      final res = await req.close().timeout(const Duration(minutes: 5));
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}: $body');
-      setState(() => _live = jsonDecode(body) as Map<String, dynamic>);
+      final url = Uri.parse('${base.replaceAll(RegExp(r'/+$'), '')}/api/v1/discover');
+      final Map<String, dynamic> data;
+      if (widget.discoverFetcher != null) {
+        data = await widget.discoverFetcher!(url);
+      } else {
+        final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+        final req = await c.postUrl(url);
+        req.headers.contentType = ContentType.json;
+        req.write(jsonEncode({'category': 'personal_organization', 'count': 2}));
+        final res = await req.close().timeout(const Duration(minutes: 5));
+        final body = await res.transform(utf8.decoder).join();
+        if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}: $body');
+        data = jsonDecode(body) as Map<String, dynamic>;
+      }
+      setState(() => _live = data);
     } catch (e) {
       setState(() => _error = (s.isAr ? 'فشل الاتصال: ' : 'Request failed: ') + e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startBuild(S s, Map<String, dynamic> idea) async {
+    if (_startingBuild) return;
+    setState(() => _startingBuild = true);
+    final builds = widget.builds ?? BackendBuilds(baseUrl: _url.text.trim());
+    try {
+      await builds.start(idea);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildStartQueued)));
+      }
+    } on BuildException catch (e) {
+      if (mounted) {
+        final msg = e.notConfigured
+            ? s.buildStartNoToken
+            : e.busy
+                ? s.buildStartBusy
+                : '${s.buildStartFailed}: ${e.detail}';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${s.buildStartFailed}: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _startingBuild = false);
     }
   }
 
@@ -69,11 +121,16 @@ class _GenerateScreenState extends State<GenerateScreen> {
         future: _saved(),
         builder: (context, snap) {
           final d = _live ?? snap.data;
+          final live = _live != null;
           return ListView(padding: const EdgeInsets.all(16), children: [
             PageHeader(
               title: s.generateTitle,
               subtitle: s.isAr ? 'شغّل الاكتشاف مع المدراء الثمانية.' : 'Run discovery with the 8 managers.',
-              chip: _live != null ? (s.isAr ? 'نتيجة حية' : 'LIVE') : (s.isAr ? 'آخر تشغيل محفوظ' : 'SAVED RUN'),
+              chip: _busy
+                  ? (s.isAr ? 'يبحث' : 'SEARCHING')
+                  : live
+                      ? (s.isAr ? 'نتيجة حية' : 'LIVE')
+                      : (s.isAr ? 'آخر تشغيل محفوظ' : 'SAVED RUN'),
             ),
             const SizedBox(height: 20),
             TextField(
@@ -108,21 +165,39 @@ class _GenerateScreenState extends State<GenerateScreen> {
               ),
             ],
             const SizedBox(height: 20),
-            if (d == null)
+            if (_busy)
+              _searchingCard(s)
+            else if (d == null)
               const Center(child: CircularProgressIndicator())
             else ...[
-              _banner(s, _live != null),
+              _banner(s, live),
               const SizedBox(height: 16),
               SectionHeader(numeral: 'I.', label: s.isAr ? 'الأفكار والنتائج' : 'IDEAS AND SCORES'),
               const SizedBox(height: 12),
               for (final r in (d['results'] as List).cast<Map<String, dynamic>>()) ...[
-                _card(s, r),
+                _card(s, r, live),
                 const SizedBox(height: 12),
               ],
             ],
           ]);
         },
       ))),
+    );
+  }
+
+  Widget _searchingCard(S s) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(children: [
+        const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(s.searchingLabel, style: mono(13, color: AppColors.textSecondary))),
+      ]),
     );
   }
 
@@ -144,7 +219,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
     );
   }
 
-  Widget _card(S s, Map<String, dynamic> r) {
+  Widget _card(S s, Map<String, dynamic> r, bool live) {
     final idea = r['idea'] as Map<String, dynamic>;
     final sc = (r['evaluation'] as Map<String, dynamic>)['score'] as Map<String, dynamic>;
     final label = (sc['band_label'] as Map<String, dynamic>)[s.isAr ? 'ar' : 'en'] as String;
@@ -170,6 +245,15 @@ class _GenerateScreenState extends State<GenerateScreen> {
         const SizedBox(height: 4),
         Text('${s.isAr ? 'المنافسون' : 'Competitors'}: ${(idea['competitors'] as List).join(', ')}',
             style: mono(11, color: AppColors.decorativeMuted)),
+        if (live) ...[
+          const SizedBox(height: 12),
+          GradientButton(
+            key: Key('start-build-${idea['name']}'),
+            onPressed: _startingBuild ? () {} : () => _startBuild(s, idea),
+            icon: _startingBuild ? Icons.hourglass_top : Icons.build,
+            label: s.builderStart,
+          ),
+        ],
       ]),
     );
   }

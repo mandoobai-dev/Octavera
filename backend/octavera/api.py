@@ -183,3 +183,68 @@ def project_download(project_id: str, version: str, kind: str):
     except VersionError as e:
         raise HTTPException(status_code=404 if "not found" in str(e) or "no " in str(e) else 422, detail=str(e)) from None
     return FileResponse(path, filename=info["name"], headers={"X-Octavera-SHA256": info["sha256"]})
+
+
+# ---- M8: real Start build (GitHub Actions dispatch via OCTAVERA_GH_TOKEN) ----
+
+class BuildStartIn(BaseModel):
+    idea: dict | None = None
+    idea_file: str | None = None
+    improve: bool = False
+
+
+def _builds():
+    from .github_builds import GitHubBuilds
+    return GitHubBuilds(
+        token=os.environ.get("OCTAVERA_GH_TOKEN", ""),
+        store=os.path.join(os.environ.get("OCTAVERA_DATA_DIR", "data"), "builds.json"),
+    )
+
+
+def _build_error(e: Exception) -> HTTPException:
+    from .github_builds import BuildBusy, BuildNotConfigured, BuildNotFound
+    if isinstance(e, BuildNotConfigured):
+        return HTTPException(status_code=503, detail=str(e))
+    if isinstance(e, BuildBusy):
+        return HTTPException(status_code=409, detail={"message": str(e), "active": e.active})
+    if isinstance(e, BuildNotFound):
+        return HTTPException(status_code=404, detail=str(e))
+    return HTTPException(status_code=502, detail=str(e))
+
+
+@app.post("/api/v1/builds", status_code=200)
+def build_start(body: BuildStartIn) -> dict:
+    """Start a real APK build of an idea on GitHub Actions. One at a time."""
+    try:
+        return _builds().start(idea=body.idea, idea_file=body.idea_file, improve=body.improve)
+    except Exception as e:
+        raise _build_error(e) from None
+
+
+@app.get("/api/v1/builds/latest")
+def build_latest() -> dict:
+    try:
+        return _builds().latest()
+    except Exception as e:
+        raise _build_error(e) from None
+
+
+@app.get("/api/v1/builds/{build_id}")
+def build_status(build_id: str) -> dict:
+    try:
+        return _builds().status(build_id)
+    except Exception as e:
+        raise _build_error(e) from None
+
+
+@app.get("/api/v1/builds/{build_id}/apk")
+def build_apk(build_id: str):
+    """Stream the finished build's APK, with its SHA-256 in a header."""
+    from fastapi.responses import Response
+    try:
+        apk, name, sha = _builds().apk(build_id)
+    except Exception as e:
+        raise _build_error(e) from None
+    return Response(content=apk, media_type="application/vnd.android.package-archive",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"',
+                             "X-Octavera-SHA256": sha})

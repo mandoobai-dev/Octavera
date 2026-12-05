@@ -12,6 +12,9 @@ on:
       idea_file:
         description: "Idea JSON file name inside scripts/"
         default: "idea_microhabit.json"
+      idea_json:
+        description: "Full idea JSON passed inline (backend API builds); overrides idea_file"
+        default: ""
       improve:
         description: "Make an improved version 0.1.1 (1 = yes)"
         default: "0"
@@ -31,9 +34,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Materialize inline idea JSON (API builds)
+        if: ${{ inputs.idea_json != '' }}
+        run: |
+          printf '%s' "$IDEA_JSON" > scripts/idea_from_api.json
+          python3 -c "import json; d = json.load(open('scripts/idea_from_api.json')); assert isinstance(d, dict) and d.get('name'), 'bad idea_json'"
+        env:
+          IDEA_JSON: ${{ inputs.idea_json }}
       - run: python scripts/plan_trial.py
         env:
-          IDEA_FILE: ${{ inputs.idea_file }}
+          IDEA_FILE: ${{ inputs.idea_json != '' && 'idea_from_api.json' || inputs.idea_file }}
           IMPROVE: ${{ inputs.improve }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

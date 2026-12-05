@@ -289,6 +289,35 @@ class S {
   String get signingLabel => isAr ? 'التوقيع' : 'SIGNING';
   String get appVersionLabel => isAr ? 'إصدار التطبيق' : 'APP VERSION';
   String get logsSub => isAr ? 'سجل محفوظ من آخر تشغيل بناء حقيقي.' : 'Saved log of the last real build run.';
+  // M8 step (d): real Start build flow + Generate searching state
+  String get searchingLabel => isAr ? 'يبحث ويرشّح...' : 'searching and filtering...';
+  String get buildStartQueued => isAr ? 'بدأ البناء عبر الخادم' : 'Build started through the backend';
+  String get buildStartBusy => isAr ? 'يوجد بناء نشط بالفعل. انتظر انتهاءه أولاً.' : 'A build is already active. Wait for it to finish first.';
+  String get buildStartNoToken => isAr ? 'بدء البناء من التطبيق غير مضبوط بعد: رمز GitHub غير موجود على الخادم.' : 'Starting builds from the app is not set up yet: the GitHub token is missing on the backend.';
+  String get buildStartFailed => isAr ? 'تعذّر بدء البناء' : 'Could not start the build';
+  String get liveBuildHead => isAr ? 'بناء مباشر' : 'LIVE BUILD';
+  String buildStageLabel(String stage) => (isAr ? const {
+        'queued': 'في الانتظار',
+        'generating': 'يولّد الشيفرة',
+        'building': 'يبني الـ APK',
+        'done': 'اكتمل',
+        'failed': 'فشل',
+      } : const {
+        'queued': 'Queued',
+        'generating': 'Generating code',
+        'building': 'Building APK',
+        'done': 'Done',
+        'failed': 'Failed',
+      })[stage] ?? stage;
+  String get buildFailedAt => isAr ? 'فشل في الخطوة:' : 'Failed at step:';
+  String get buildDownloadApk => isAr ? 'تنزيل الـ APK' : 'Download APK';
+  String get buildLinkCopied => isAr
+      ? 'نُسخ رابط التنزيل. افتحه في المتصفح لتثبيت الـ APK.'
+      : 'Download link copied. Open it in a browser to install the APK.';
+  String get buildPollingHint => isAr
+      ? 'يتحقق من حالة البناء كل ٢٠ ثانية حتى يكتمل.'
+      : 'Checking the build status every 20 seconds until it finishes.';
+  String get buildIdeaLabel => isAr ? 'الفكرة' : 'IDEA';
   String tagLabel(String key) => (isAr ? const {
         'game': 'لعبة',
         'utility': 'أداة',

@@ -79,6 +79,7 @@ jobs:
           lib/screens/managers_screen.dart
           lib/screens/research_screen.dart
           lib/screens/score_detail_screen.dart
+          lib/services/backend_builds.dart
           lib/screens/system_screens.dart
           lib/theme.dart
           lib/widgets/criterion_row.dart
@@ -93,6 +94,7 @@ jobs:
           pubspec.lock
           pubspec.yaml
           test/golden_test.dart
+          test/start_build_test.dart
           test/goldens/apps_ar.png
           test/goldens/apps_delete_ar.png
           test/goldens/apps_delete_en.png
@@ -106,6 +108,8 @@ jobs:
           test/goldens/apps_versions_ar.png
           test/goldens/apps_versions_en.png
           test/goldens/builds_builder_ar.png
+          test/goldens/builds_live_done_ar.png
+          test/goldens/builds_live_done_en.png
           test/goldens/builds_builder_en.png
           test/goldens/builds_plan_ar.png
           test/goldens/builds_plan_en.png
@@ -119,6 +123,8 @@ jobs:
           test/goldens/gallery_en.png
           test/goldens/generate_ar.png
           test/goldens/generate_en.png
+          test/goldens/generate_live_en.png
+          test/goldens/generate_searching_en.png
           test/goldens/ideas_ar.png
           test/goldens/ideas_en.png
           test/goldens/logs_ar.png

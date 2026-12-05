@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n.dart';
+import '../services/backend_builds.dart';
 import '../theme.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/section_header.dart';
@@ -18,7 +20,7 @@ const buildAsset = 'assets/data/build_result.json';
 /// Every section is labelled as a saved run; build execution runs on GitHub
 /// Actions (in-app triggering needs a GitHub token on the backend, not set yet).
 class BuildsScreen extends StatefulWidget {
-  const BuildsScreen({super.key, this.initialTab = 0, this.initialProgressTab = 0, this.planJson, this.buildJson});
+  const BuildsScreen({super.key, this.initialTab = 0, this.initialProgressTab = 0, this.planJson, this.buildJson, this.builds, this.pollInterval = const Duration(seconds: 20)});
 
   /// Test/golden hook: which main tab to open on (0 planning, 1 builder, 2 progress).
   final int initialTab;
@@ -27,6 +29,13 @@ class BuildsScreen extends StatefulWidget {
   final int initialProgressTab;
   final String? planJson;
   final String? buildJson;
+
+  /// Live Start build client (M8 step d). Null means no live card is fetched
+  /// (used by goldens of the saved-run sections).
+  final BackendBuilds? builds;
+
+  /// How often the live build card polls while a build is active.
+  final Duration pollInterval;
 
   @override
   State<BuildsScreen> createState() => _BuildsScreenState();
@@ -37,6 +46,69 @@ class _BuildsScreenState extends State<BuildsScreen> {
   late int _progressTab = widget.initialProgressTab;
   late final Future<Map<String, dynamic>> _planFuture = _plan();
   late final Future<Map<String, dynamic>> _buildFuture = _build();
+
+  Map<String, dynamic>? _live;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshLive();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  static bool _active(Map<String, dynamic> st) =>
+      st['stage'] == 'queued' || st['stage'] == 'generating' || st['stage'] == 'building';
+
+  Future<void> _refreshLive() async {
+    final builds = widget.builds;
+    if (builds == null) return;
+    try {
+      final st = await builds.latest();
+      if (!mounted) return;
+      setState(() => _live = st);
+      _poll?.cancel();
+      if (_active(st)) {
+        _poll = Timer(widget.pollInterval, _pollLive);
+      }
+    } catch (_) {
+      // 404 = no builds yet, 503 = token not set, anything else = backend
+      // unreachable. The live card is opportunistic: stay quiet and let the
+      // saved-run card below stay the honest content.
+    }
+  }
+
+  Future<void> _pollLive() async {
+    final builds = widget.builds;
+    final live = _live;
+    if (builds == null || live == null) return;
+    try {
+      final st = await builds.status(live['id'] as String);
+      if (!mounted) return;
+      setState(() => _live = st);
+      if (_active(st)) {
+        _poll = Timer(widget.pollInterval, _pollLive);
+      }
+    } catch (_) {
+      // One failed poll is not a failed build; try again on the next tick.
+      _poll = Timer(widget.pollInterval, _pollLive);
+    }
+  }
+
+  Future<void> _copyApkLink(S s) async {
+    final live = _live;
+    final builds = widget.builds;
+    if (live == null || builds == null) return;
+    await Clipboard.setData(ClipboardData(text: builds.apkUrl(live['id'] as String).toString()));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildLinkCopied)));
+    }
+  }
 
   Future<Map<String, dynamic>> _plan() async =>
       jsonDecode(widget.planJson ?? await rootBundle.loadString(planAsset)) as Map<String, dynamic>;
@@ -275,6 +347,10 @@ class _BuildsScreenState extends State<BuildsScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
+            if (_live != null) ...[
+              _liveBuildCard(s, _live!),
+              const SizedBox(height: 16),
+            ],
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -313,6 +389,77 @@ class _BuildsScreenState extends State<BuildsScreen> {
           ],
         );
       },
+    );
+  }
+
+  /// Live build card (M8 step d): shows the latest real build started from
+  /// the app. Four plain stages; failed names the failing step; done offers
+  /// the APK download link (copied to the clipboard, opened in a browser).
+  Widget _liveBuildCard(S s, Map<String, dynamic> st) {
+    final stage = st['stage'] as String;
+    final ideaName = ((st['idea'] as Map?)?['name'] as String?) ?? '';
+    final done = stage == 'done';
+    final failed = stage == 'failed';
+    final accent = failed ? AppColors.failed : done ? AppColors.ok : AppColors.copper;
+    const stages = ['queued', 'generating', 'building', 'done'];
+    final current = stages.indexOf(stage);
+    return Container(
+      key: const Key('live-build-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: 0.55)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(s.liveBuildHead, style: mono(12, color: accent).copyWith(letterSpacing: s.isAr ? 0 : 0.4))),
+          Text(s.buildStageLabel(stage), style: mono(12, color: accent)),
+        ]),
+        if (ideaName.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('${s.buildIdeaLabel}: $ideaName', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        ],
+        const SizedBox(height: 12),
+        Row(children: [
+          for (var i = 0; i < stages.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: (failed ? i < 0 : i <= current) ? accent.withValues(alpha: 0.16) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: i <= current && !failed ? accent : AppColors.border),
+                ),
+                child: Text(
+                  s.buildStageLabel(stages[i]),
+                  textAlign: TextAlign.center,
+                  style: mono(10, color: i <= current ? accent : AppColors.decorativeMuted),
+                ),
+              ),
+            ),
+          ],
+        ]),
+        if (failed) ...[
+          const SizedBox(height: 10),
+          Text('${s.buildFailedAt} ${st['failed_step'] ?? s.buildStageLabel(stage)}',
+              style: const TextStyle(color: AppColors.failed, fontSize: 13, height: 1.35)),
+        ],
+        if (done) ...[
+          const SizedBox(height: 12),
+          GradientButton(
+            key: const Key('download-apk'),
+            onPressed: () => _copyApkLink(s),
+            icon: Icons.download,
+            label: s.buildDownloadApk,
+          ),
+        ],
+        if (_active(st)) ...[
+          const SizedBox(height: 10),
+          Text(s.buildPollingHint, style: mono(11, color: AppColors.labelMuted)),
+        ],
+      ]),
     );
   }
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -16,6 +18,7 @@ import 'package:octavera/screens/generate_screen.dart';
 import 'package:octavera/screens/research_screen.dart';
 import 'package:octavera/screens/score_detail_screen.dart';
 import 'package:octavera/screens/system_screens.dart';
+import 'package:octavera/services/backend_builds.dart';
 import 'package:octavera/theme.dart';
 import 'package:octavera/widgets/gradient_button.dart';
 
@@ -130,6 +133,36 @@ void main() {
     await tester.tap(find.byType(GradientButton));
     await tester.pumpAndSettle();
     await expectLater(find.byType(GenerateScreen), matchesGoldenFile('goldens/generate_ar.png'));
+
+    // M8 step (d): searching state (old banner/results cleared) and live
+    // result with real Start build buttons on each idea card.
+    final pending = Completer<Map<String, dynamic>>();
+    await tester.pumpWidget(detailApp(const Locale('en'), home: GenerateScreen(discoverFetcher: (_) => pending.future)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GradientButton));
+    await tester.pump();
+    await expectLater(find.byType(GenerateScreen), matchesGoldenFile('goldens/generate_searching_en.png'));
+    pending.completeError(StateError('stop here'));
+
+    await tester.pumpWidget(detailApp(const Locale('en'), home: GenerateScreen(
+      discoverFetcher: (_) async => jsonDecode(await rootBundle.loadString(discoverAsset)) as Map<String, dynamic>,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GradientButton).first);
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(GenerateScreen), matchesGoldenFile('goldens/generate_live_en.png'));
+
+    // M8 step (d): Builds tab live build card, done state, both languages.
+    final doneBuilds = BackendBuilds(fetcher: (method, url, body) async => const {
+      'id': 'b1', 'stage': 'done', 'idea': {'name': 'MicroHabit Loop'},
+    });
+    await tester.pumpWidget(detailApp(const Locale('en'), home: Scaffold(body: SafeArea(child: BuildsScreen(initialTab: 1, builds: doneBuilds)))));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(BuildsScreen), matchesGoldenFile('goldens/builds_live_done_en.png'));
+
+    await tester.pumpWidget(detailApp(const Locale('ar'), home: Scaffold(body: SafeArea(child: BuildsScreen(initialTab: 1, builds: doneBuilds)))));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(BuildsScreen), matchesGoldenFile('goldens/builds_live_done_ar.png'));
 
     tester.view.physicalSize = const Size(1170, 7000);
     await tester.pumpWidget(detailApp(const Locale('en'), home: const GalleryScreen()));
