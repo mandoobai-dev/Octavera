@@ -58,3 +58,32 @@ class SavedIdeasStore {
 
 /// App-wide instance. Non-final so tests can swap in a store with mock prefs.
 SavedIdeasStore savedIdeas = SavedIdeasStore();
+
+/// The last discovery result, kept on the device so leaving the Generate
+/// screen does not throw away ideas the user has not decided on yet.
+class LastDiscoveryStore {
+  static const storageKey = 'octavera.last_discovery.v1';
+
+  Future<void> save(Map<String, dynamic> data) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(storageKey, jsonEncode(data));
+    } catch (_) {
+      // Failing to cache must never break the screen.
+    }
+  }
+
+  Future<Map<String, dynamic>?> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(storageKey);
+      if (raw == null || raw.isEmpty) return null;
+      final d = jsonDecode(raw);
+      return d is Map<String, dynamic> ? d : null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+LastDiscoveryStore lastDiscovery = LastDiscoveryStore();

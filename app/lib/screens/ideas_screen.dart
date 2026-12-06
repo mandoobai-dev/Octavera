@@ -7,6 +7,8 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/section_header.dart';
 import '../widgets/spec_components.dart';
+import '../services/backend_builds.dart';
+import '../services/saved_ideas.dart';
 import 'generate_screen.dart';
 
 /// Screen 2 of 15: idea discovery. Shows the ranked ideas of the last REAL
@@ -21,16 +23,30 @@ class IdeasScreen extends StatefulWidget {
 }
 
 class _IdeasScreenState extends State<IdeasScreen> {
-  int _filter = 0; // 0 all, 1 approved, 2 other
+  int _filter = 0; // 0 all, 1 approved, 2 rejected
+  String? _loadError;
+  late Future<List<Map<String, dynamic>>> _future = _load();
   final _input = TextEditingController();
   final _open = <String>{};
 
   Future<List<Map<String, dynamic>>> _load() async {
-    // Clean version: the bundled saved run is gone; only an injected payload
-    // (tests, or a future live history) yields rows. Nothing fake is shown.
-    if (widget.json == null) return const [];
-    final d = jsonDecode(widget.json!) as Map<String, dynamic>;
-    final rows = (d['results'] as List).cast<Map<String, dynamic>>().toList();
+    // An injected payload (tests) wins. Otherwise read every idea the backend
+    // has stored, so approved and rejected ideas survive leaving the screen.
+    List<Map<String, dynamic>> rows;
+    if (widget.json != null) {
+      final d = jsonDecode(widget.json!) as Map<String, dynamic>;
+      rows = (d['results'] as List).cast<Map<String, dynamic>>().toList();
+    } else {
+      try {
+        final d = await BackendBuilds().ideas();
+        rows = [for (final r in (d['results'] as List? ?? const [])) if (r is Map<String, dynamic>) r];
+        _loadError = null;
+      } catch (e) {
+        _loadError = e.toString();
+        rows = [];
+      }
+    }
+    rows = rows.where((r) => r['idea'] is Map && r['evaluation'] is Map && (r['evaluation'] as Map)['score'] is Map).toList();
     rows.sort((a, b) => _score(b).compareTo(_score(a)));
     return rows;
   }
@@ -41,13 +57,18 @@ class _IdeasScreenState extends State<IdeasScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _load(),
+      future: _future,
       builder: (context, snap) {
         final rows = (snap.data ?? []).where((r) {
           final ok = (r['evaluation'] as Map)['status'] == 'approved';
           return _filter == 0 || (_filter == 1 ? ok : !ok);
         }).toList();
-        return ListView(
+        return RefreshIndicator(
+          onRefresh: () async {
+            setState(() => _future = _load());
+            await _future;
+          },
+          child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             PageHeader(
@@ -78,13 +99,21 @@ class _IdeasScreenState extends State<IdeasScreen> {
             ),
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final e in [(0, s.chipAll), (1, s.chipApproved), (2, s.isAr ? 'أخرى' : 'Other')])
+              for (final e in [(0, s.chipAll), (1, s.chipApproved), (2, s.isAr ? 'المرفوضة' : 'Rejected')])
                 GestureDetector(onTap: () => setState(() => _filter = e.$1), child: PillChip(label: e.$2, selected: _filter == e.$1)),
             ]),
             const SizedBox(height: 24),
             SectionHeader(numeral: 'I.', label: s.isAr ? 'الأفكار المرتبة' : 'Ranked ideas'),
             const SizedBox(height: 12),
             if (snap.data == null) Text(s.isAr ? 'جارٍ التحميل…' : 'Loading…', style: const TextStyle(color: AppColors.textSecondary)),
+            if (_loadError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  s.isAr ? 'تعذر جلب الأفكار من الخادم. اسحب للأسفل لإعادة المحاولة.' : 'Could not load ideas from the backend. Pull down to retry.',
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
             if (snap.data != null && rows.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
@@ -98,10 +127,11 @@ class _IdeasScreenState extends State<IdeasScreen> {
               const SizedBox(height: 12),
             ],
             Text(
-              s.isAr ? 'هذه نتائج تشغيل حقيقي محفوظ (GitHub Actions). النتائج الحية الجديدة تظهر في شاشة التوليد.' : 'These are results of a saved real run (GitHub Actions). New live results appear on the Generate screen.',
+              s.isAr ? 'كل الأفكار المخزّنة على الخادم، المعتمدة والمرفوضة. اسحب للأسفل للتحديث.' : 'Every idea stored on the backend, approved and rejected. Pull down to refresh.',
               style: mono(11, color: AppColors.labelMuted),
             ),
           ],
+          ),
         );
       },
     );
@@ -164,6 +194,19 @@ class _IdeaTile extends StatelessWidget {
                 _field(s.isAr ? 'التميز' : 'DIFFERENTIATION', idea['differentiation'] as String),
                 _field(s.isAr ? 'ثقة الأدلة' : 'EVIDENCE CONFIDENCE', s.digitsText('${sc['evidence_confidence']}')),
                 ..._evidence(s, idea),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: Key('save-idea-${idea['name']}'),
+                    icon: const Icon(Icons.bookmark_border, color: AppColors.copper),
+                    label: Text(s.isAr ? 'حفظ الفكرة' : 'Save idea', style: const TextStyle(color: AppColors.copper)),
+                    onPressed: () async {
+                      final added = await savedIdeas.save(idea);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(added ? s.ideaSaved : s.ideaAlreadySaved)));
+                    },
+                  ),
+                ),
               ],
             ],
           ),

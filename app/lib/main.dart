@@ -8,7 +8,6 @@ import 'l10n.dart';
 import 'screens/apps_screen.dart';
 import 'screens/builds_screen.dart';
 import 'screens/dashboard_screen.dart';
-import 'screens/gallery_screen.dart';
 import 'screens/generate_screen.dart';
 import 'screens/research_screen.dart';
 import 'screens/saved_ideas_screen.dart';
@@ -189,14 +188,6 @@ class AppDrawer extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Divider(),
-          ListTile(
-            leading: const Icon(Icons.palette_outlined),
-            title: Text(s.drawerGallery),
-            onTap: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GalleryScreen()));
-            },
-          ),
           ListTile(
             leading: const Icon(Icons.bookmark_border),
             title: Text(s.drawerSavedIdeas),

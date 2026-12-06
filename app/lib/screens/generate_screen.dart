@@ -57,6 +57,18 @@ class _GenerateScreenState extends State<GenerateScreen> {
   String? _error;
   Map<String, dynamic>? _live;
 
+  @override
+  void initState() {
+    super.initState();
+    // Bring back the last results so they survive leaving this screen. Skipped
+    // when a test injects its own payload or fetcher.
+    if (widget.json == null && widget.discoverFetcher == null) {
+      lastDiscovery.load().then((d) {
+        if (d != null && mounted && _live == null && !_busy) setState(() => _live = d);
+      });
+    }
+  }
+
   Future<Map<String, dynamic>> _saved() async {
     // Clean version: the bundled saved run is gone. Only an injected payload
     // (tests) yields a saved result; nothing fake is presented as a record.
@@ -98,6 +110,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
         data = jsonDecode(body) as Map<String, dynamic>;
       }
       setState(() => _live = data);
+      if (widget.discoverFetcher == null) lastDiscovery.save(data);
     } catch (e) {
       setState(() => _error = (s.isAr ? 'فشل الاتصال: ' : 'Request failed: ') + e.toString());
     } finally {
