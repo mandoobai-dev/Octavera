@@ -52,6 +52,8 @@ class ProjectState:
     score: ScoreResult | None = None
     reports: list[ManagerReport] = field(default_factory=list)
     research: list[dict] = field(default_factory=list)
+    skeptic: dict | None = None  # Batch 5: fatal-flaw round before scoring
+    bias: dict | None = None  # Batch 5: checks on the judges, report only
 
     def send(self, sender: str, recipient: str, kind: str, body: dict) -> Message:
         m = Message(len(self.messages) + 1, sender, recipient, kind, body)
@@ -166,6 +168,11 @@ def run_evaluation(router: ProviderRouter, idea_text: str,
     facts = "\n".join(f"- [{f.connector}] {f.excerpt}" for f in findings)
     st = ProjectState(idea_text=idea_text, status="evaluating")
     st.research = [f.__dict__ for f in findings]
+    from .bias import bias_checks, skeptic_facts, skeptic_round
+    st.skeptic = skeptic_round(router, idea_text)  # blind: it sees no rating
+    sk = skeptic_facts(st.skeptic)
+    if sk:
+        facts = (facts + "\n\n" if facts else "") + sk
     for m in RATING_MANAGERS:
         st.manager_status[m.key] = "running"
         try:
@@ -186,6 +193,7 @@ def run_evaluation(router: ProviderRouter, idea_text: str,
     if st.manager_errors:
         st.status = "blocked"  # no score from partial data
         return st
+    st.bias = bias_checks(st.reports)
     dis = find_disagreements(st.reports)
     if dis:
         st.send("ceo", "all", "disagreement", {"items": dis})
@@ -202,6 +210,7 @@ def state_to_dict(st: ProjectState) -> dict:
     return {
         "idea_text": st.idea_text, "status": st.status, "research": st.research,
         "manager_status": st.manager_status, "manager_errors": st.manager_errors,
+        "skeptic": st.skeptic, "bias_checks": st.bias,
         "messages": [m.__dict__ for m in st.messages], "decisions": st.decisions,
         "score": None if s is None else {
             "overall": s.overall, "band": s.band, "band_label": BANDS[s.band],

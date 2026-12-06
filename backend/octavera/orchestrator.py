@@ -34,6 +34,7 @@ Rules:
 - Veto is NOT strict (owner ruling): a sensitive permission such as
   microphone, contacts or call log never vetoes an idea by itself. Veto only
   when the idea clearly needs a sensitive capability to do harm.
+- Judge the substance of the idea, not how well it is written or how long the text is. You do not see anyone else's rating.
 - Rate honestly; do not inflate. The final score is computed by code from your
   ratings, never by you."""
 
@@ -46,9 +47,11 @@ class ManagerReport:
     veto_reasons: tuple[str, ...]
 
 
-def instruction_for(manager_key: str, facts: str = "") -> str:
+def instruction_for(manager_key: str, facts: str = "", order: Sequence[str] | None = None) -> str:
     m = next(m for m in MANAGERS if m.key == manager_key)
-    criteria = "\n".join(f"- {k} (weight {w} of 100)" for k, w in CRITERIA)
+    weights = dict(CRITERIA)
+    keys = list(order) if order and set(order) == set(weights) else [k for k, _ in CRITERIA]
+    criteria = "\n".join(f"- {k} (weight {weights[k]} of 100)" for k in keys)
     return _INSTRUCTION_TEMPLATE.format(
         name=m.name_en, responsibility=m.responsibility_en,
         criteria=criteria, veto_reasons=", ".join(VETO_REASONS)) + (
@@ -108,7 +111,9 @@ def _valid_report(router: ProviderRouter, key: str, idea_text: str, facts: str =
     """One manager, schema-validated JSON with exactly one retry (owner ruling,
     Dec 4): the first invalid answer is re-asked once with a stricter nudge;
     a second invalid answer is a failure, never a guessed rating."""
-    instruction = instruction_for(key, facts)
+    from .bias import criteria_order  # Batch 5: each manager sees the criteria in its own repeatable order
+    order = criteria_order(key, idea_text)
+    instruction = instruction_for(key, facts, order)
     last_error: ProviderError | None = None
     for attempt in range(2):
         resp = router.generate(ProviderRequest(manager=key, idea_text=idea_text,
@@ -117,7 +122,7 @@ def _valid_report(router: ProviderRouter, key: str, idea_text: str, facts: str =
             return parse_report(key, resp.text)
         except ProviderError as e:
             last_error = e
-            instruction = instruction_for(key, facts) + _retry_nudge(e)
+            instruction = instruction_for(key, facts, order) + _retry_nudge(e)
     raise last_error or ProviderError(f"{key}: invalid answer")
 
 
