@@ -8,6 +8,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 
+/// Tests switch this off so screens do not wait on a network that cannot
+/// answer under the test clock.
+bool backendScreensLive = true;
+
 /// Opens a URL in the phone's browser (used for APK downloads). Tests replace it.
 Future<bool> Function(Uri url) urlOpener = (Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 

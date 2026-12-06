@@ -33,6 +33,7 @@ class _AppsScreenState extends State<AppsScreen> {
     // An injected payload (tests) wins. Otherwise the apps, versions and
     // downloads come from the real builds the backend stored.
     if (widget.json != null) return jsonDecode(widget.json!) as Map<String, dynamic>;
+    if (!backendScreensLive) return const <String, dynamic>{};
     try {
       final client = BackendBuilds();
       final builds = [for (final b in ((await client.list())['builds'] as List? ?? const [])) if (b is Map<String, dynamic>) b];

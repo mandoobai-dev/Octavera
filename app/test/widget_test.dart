@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:octavera/data/sample_data.dart';
 import 'package:octavera/data/scoring.dart' as scoring;
 import 'package:octavera/main.dart';
+import 'package:octavera/services/backend_builds.dart' show backendScreensLive;
 import 'package:octavera/screens/apps_screen.dart';
 import 'package:octavera/screens/score_detail_screen.dart';
 import 'package:octavera/screens/system_screens.dart';
@@ -190,6 +191,7 @@ const appsPayload = r'''
 ''';
 
 void main() {
+  setUp(() => backendScreensLive = false);
   setUp(() {
     setLocale('en');
     // The root bundle caches asset futures per test zone; a cached future

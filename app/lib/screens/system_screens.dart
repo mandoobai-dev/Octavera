@@ -363,6 +363,7 @@ class LogsScreen extends StatelessWidget {
   /// build from the backend; no build yet gives an empty map.
   Future<Map<String, dynamic>> _load() async {
     if (json != null) return jsonDecode(json!) as Map<String, dynamic>;
+    if (!backendScreensLive) return const <String, dynamic>{};
     try {
       final st = await BackendBuilds().latest();
       final url = (st['run_url'] ?? '') as String;
