@@ -141,12 +141,14 @@ class ProviderRouter:
         self.guard.check(request.idea_text)  # before anything leaves
         failures: dict[str, str] = {}
         for p in self._ordered(request.manager):
+            label = f"{p.name}:{getattr(p, 'model', '')}" if getattr(p, "model", "") else p.name
             quota = self.quotas.get(p.name)
             attempts = self.retries + 1
             for attempt in range(attempts):
                 try:
                     if quota:
                         quota.check()
+                    t0 = time.monotonic()
                     resp = p.generate(request, self.timeout_s)
                     if not resp.text.strip():
                         raise ProviderError("empty answer")
@@ -155,13 +157,15 @@ class ProviderRouter:
                     # What was sent is logged by size and manager, not by content.
                     self.usage_log.append({"provider": p.name, "manager": request.manager,
                                            "chars_sent": len(request.idea_text),
-                                           "tokens": resp.input_tokens + resp.output_tokens})
+                                           "tokens": resp.input_tokens + resp.output_tokens,
+                                           "model": resp.model, "ms": int((time.monotonic() - t0) * 1000),
+                                           "fell_back_from": list(failures)})
                     return resp
                 except (QuotaExceeded, RateLimited) as e:
-                    failures[p.name] = str(e)
+                    failures[label] = str(e)
                     break  # no point retrying a quota or a 429: move down the chain
                 except ProviderError as e:
-                    failures[p.name] = str(e)
+                    failures[label] = str(e)
                     if attempt + 1 < attempts:
                         self.sleep(self.backoff_s * (2 ** attempt))
         raise AllProvidersUnavailable(failures)

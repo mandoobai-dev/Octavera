@@ -96,6 +96,18 @@ class BackendBuilds {
 
   Future<Map<String, dynamic>> latest() => _call('GET', _u('/api/v1/builds/latest'));
 
+  /// The most recent real manager run (404 when none has happened yet).
+  /// Real counts for the dashboard (ideas, approved, rejected, builds).
+  Future<Map<String, dynamic>> stats() => _call('GET', _u('/api/v1/stats'));
+
+  /// Saved evaluated ideas, best first.
+  Future<Map<String, dynamic>> ideas() => _call('GET', _u('/api/v1/ideas'));
+
+  /// Providers, active models and the privacy line per provider.
+  Future<Map<String, dynamic>> providersRegistry() => _call('GET', _u('/api/v1/providers/registry'));
+
+  Future<Map<String, dynamic>> latestRun() => _call('GET', _u('/api/v1/runs/latest'));
+
   /// Direct APK download URL (streams through the backend). The app hands
   /// this to the user to open in a browser, which installs the APK.
   Uri apkUrl(String buildId) => _u('/api/v1/builds/$buildId/apk');

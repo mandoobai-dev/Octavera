@@ -2,7 +2,7 @@ from .base import (  # noqa: F401
     AllProvidersUnavailable, OutboundGuard, OutboundRejected, Provider, ProviderError,
     ProviderRequest, ProviderResponse, ProviderRouter, QuotaExceeded, Quota, RateLimited,
 )
-from .openai_compat import CHAIN_SPECS, OpenAICompatProvider, build_openai_compat  # noqa: F401
+from .openai_compat import CHAIN_SPECS, OpenAICompatProvider, build_openai_compat, build_openai_compat_all  # noqa: F401
 
 
 def manager_prefs_from_env(env: dict[str, str]) -> dict[str, str]:
@@ -40,9 +40,7 @@ def build_router_from_env(env: dict[str, str] | None = None) -> ProviderRouter |
         from .gemini import GeminiProvider
         providers.append(GeminiProvider(env["GEMINI_API_KEY"], env["GEMINI_MODEL"]))
     for spec in CHAIN_SPECS:
-        p = build_openai_compat(spec, env)
-        if p:
-            providers.append(p)
+        providers.extend(build_openai_compat_all(spec, env))
     if env.get("OLLAMA_MODEL"):
         from .ollama import OllamaProvider
         providers.append(OllamaProvider(env["OLLAMA_MODEL"], env.get("OLLAMA_BASE_URL", "http://localhost:11434")))

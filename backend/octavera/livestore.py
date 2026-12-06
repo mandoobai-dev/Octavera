@@ -30,6 +30,14 @@ CREATE TABLE IF NOT EXISTS ideas (
   updated_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ideas_score ON ideas (score DESC, updated_at DESC);
+CREATE TABLE IF NOT EXISTS manager_runs (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS manager_runs_time ON manager_runs (created_at DESC);
 """
 
 
@@ -139,6 +147,17 @@ class LiveStore:
         q += " ORDER BY score DESC, updated_at DESC LIMIT ?"
         args.append(limit)
         return [json.loads(r["payload"]) for r in self.db.run(q, args)]
+
+    def save_run(self, rec: dict) -> None:
+        """Store one manager-run record (see runs.build_run)."""
+        self.db.run("INSERT OR REPLACE INTO manager_runs (id, kind, status, payload, created_at) VALUES (?,?,?,?,?)",
+                    (str(rec["id"]), str(rec["kind"])[:40], str(rec["status"])[:20],
+                     json.dumps(rec, ensure_ascii=False), float(rec.get("at") or self.now())))
+
+    def list_runs(self, limit: int = 10) -> list[dict]:
+        limit = max(1, min(int(limit), 50))
+        rows = self.db.run("SELECT payload FROM manager_runs ORDER BY created_at DESC LIMIT ?", [limit])
+        return [json.loads(r["payload"]) for r in rows]
 
     def stats(self, builds: list[dict]) -> dict:
         row = self.db.run(

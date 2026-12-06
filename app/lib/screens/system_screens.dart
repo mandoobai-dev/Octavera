@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import '../services/backend_builds.dart';
 import '../l10n.dart';
 import '../main.dart' show localeNotifier;
 import '../theme.dart';
@@ -131,6 +132,7 @@ class ProvidersScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _note(s.providerLiveNote, AppColors.degraded),
+            const _PrivacySection(),
           ]);
         },
       ),
@@ -141,6 +143,77 @@ class ProvidersScreen extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(text, style: TextStyle(fontSize: 12, color: color, height: 1.4)),
       );
+}
+
+/// Privacy line per provider (Batch 1), from the backend registry
+/// (/api/v1/providers/registry): may the free tier use content for training,
+/// with the provider's terms link and the check date. Shows nothing when the
+/// backend cannot be reached. "Unconfirmed" means the terms were not read.
+class _PrivacySection extends StatefulWidget {
+  const _PrivacySection();
+  @override
+  State<_PrivacySection> createState() => _PrivacySectionState();
+}
+
+class _PrivacySectionState extends State<_PrivacySection> {
+  List<Map<String, dynamic>>? _rows;
+  String _checked = '';
+
+  @override
+  void initState() {
+    super.initState();
+    BackendBuilds().providersRegistry().then((r) {
+      if (!mounted) return;
+      setState(() {
+        _checked = '${r['checked'] ?? ''}';
+        _rows = [for (final e in (r['providers'] as List? ?? const [])) if (e is Map) e.cast<String, dynamic>()];
+      });
+    }).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    if (rows == null || rows.isEmpty) return const SizedBox.shrink();
+    final s = S.of(context);
+    final ar = s.isAr;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 20),
+      SectionHeader(numeral: 'III.', label: ar ? 'الخصوصية لكل مزوّد' : 'PRIVACY PER PROVIDER'),
+      const SizedBox(height: 12),
+      for (final r in rows)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('${r['provider']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                Text(r['configured'] == true ? (ar ? 'مفعّل' : 'configured') : (ar ? 'غير مفعّل' : 'not configured'),
+                    style: mono(10, color: AppColors.textSecondary)),
+              ]),
+              const SizedBox(height: 6),
+              Text('${(r['privacy'] as Map?)?[ar ? 'note_ar' : 'note_en'] ?? (ar ? 'غير مؤكد' : 'Unconfirmed')}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4)),
+              if ('${(r['privacy'] as Map?)?['source'] ?? ''}'.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text('${(r['privacy'] as Map)['source']}', style: mono(10, color: AppColors.labelMuted)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      Text(ar ? 'تاريخ الفحص: $_checked. لا تحط بيانات شخصية بأي فكرة.' : 'Checked: $_checked. Do not put personal data in an idea.',
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+    ]);
+  }
 }
 
 /// Settings screen (M8 step c, group 4). Language switching is real and works

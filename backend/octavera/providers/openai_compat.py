@@ -97,3 +97,21 @@ def build_openai_compat(spec: dict, env: dict[str, str]) -> OpenAICompatProvider
         base_url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
     return OpenAICompatProvider(spec["name"], base_url, key,
                                 env.get(spec["model_env"]) or spec["default_model"])
+
+
+def build_openai_compat_all(spec: dict, env: dict[str, str]) -> list[OpenAICompatProvider]:
+    """The provider's main model plus optional extra free models from env
+    (<MODEL_ENV>S, comma separated, e.g. OPENROUTER_MODELS). The extras sit
+    right behind the main model, so when one model fails the next free model at
+    the same provider is tried before the router moves to another provider."""
+    main = build_openai_compat(spec, env)
+    if not main:
+        return []
+    out = [main]
+    seen = {main.model}
+    for m in (env.get(spec["model_env"] + "S") or "").split(","):
+        m = m.strip()
+        if m and m not in seen:
+            seen.add(m)
+            out.append(OpenAICompatProvider(spec["name"], main.base_url, env[spec["key_env"]], m))
+    return out

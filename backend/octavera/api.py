@@ -112,6 +112,7 @@ def evaluate(body: LiveScoreIn) -> dict:
     ceo_router = build_ceo_router_from_env(dict(os.environ))
     out = state_to_dict(run_evaluation(router, body.idea_text, ceo_router))
     out["usage"] = router.usage_log + (ceo_router.usage_log if ceo_router else [])
+    _record_run("evaluate", body.idea_text, [out], out["usage"])
     return out
 
 
@@ -157,10 +158,14 @@ def discover(body: DiscoverIn) -> dict:
         raise HTTPException(status_code=503, detail="live AI not configured")
     runner = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ)))
     store = IdeaStore(os.environ.get("OCTAVERA_IDEA_STORE", "ideas.json"))
+    ceo = build_ceo_router_from_env(dict(os.environ))
     try:
-        out = discover_and_evaluate(router, build_ceo_router_from_env(dict(os.environ)), runner, store, category, body.count, topic=topic)
+        out = discover_and_evaluate(router, ceo, runner, store, category, body.count, topic=topic)
     except AllProvidersUnavailable as e:
+        _record_run("discover", topic or category, [], router.usage_log + (ceo.usage_log if ceo else []), error=str(e)[:500])
         raise HTTPException(status_code=503, detail=str(e)) from None
+    _record_run("discover", topic or category, [r.get("evaluation") or {} for r in out.get("results", [])],
+                router.usage_log + (ceo.usage_log if ceo else []))
     try:  # persistence must never break a successful discovery
         _live_store().save_results(category, out.get("results", []))
     except Exception:  # noqa: BLE001
@@ -181,6 +186,37 @@ def _live_store():
     if key not in _LIVE:
         _LIVE[key] = LiveStore(backend_from_env(path))
     return _LIVE[key]
+
+
+def _record_run(kind: str, subject: str, evaluations: list[dict], usage: list[dict], error: str | None = None) -> None:
+    """Persist an honest manager-run record. Recording must never break a run."""
+    try:
+        from .runs import build_run
+        _live_store().save_run(build_run(kind, subject, evaluations, usage, error))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@app.get("/api/v1/providers/registry")
+def providers_registry() -> dict:
+    """Providers, configured or not, active models, known models and the privacy line per provider."""
+    from .registry import build_registry
+    return build_registry(dict(os.environ))
+
+
+@app.get("/api/v1/runs")
+def runs(limit: int = 10) -> dict:
+    """Recent manager runs (newest first): per manager status, provider, model, tokens, time, error."""
+    rows = _live_store().list_runs(limit=limit)
+    return {"runs": rows, "count": len(rows)}
+
+
+@app.get("/api/v1/runs/latest")
+def runs_latest() -> dict:
+    rows = _live_store().list_runs(limit=1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="no runs yet")
+    return rows[0]
 
 
 @app.get("/api/v1/ideas")
