@@ -1,0 +1,176 @@
+{
+ "queries": [
+  {
+   "query": "habit tracker",
+   "findings": [
+    {
+     "connector": "github",
+     "criterion": "differentiation",
+     "url": "https://api.github.com/search/repositories?q=habit%20tracker&sort=stars&order=desc&per_page=3",
+     "source_domain": "api.github.com",
+     "retrieved_at": "2026-12-04T18:06:41+00:00",
+     "excerpt": "GitHub repository search for 'habit tracker' matched 68541 public repositories; most starred: HabitRPG/habitica (14348 stars), iSoron/uhabits (10485 stars), oppiliappan/dijo (2921 stars). This shows existing open-source work, not user demand.",
+     "metrics": {
+      "total": 68541,
+      "top": [
+       [
+        "HabitRPG/habitica",
+        14348
+       ],
+       [
+        "iSoron/uhabits",
+        10485
+       ],
+       [
+        "oppiliappan/dijo",
+        2921
+       ]
+      ]
+     }
+    },
+    {
+     "connector": "pubdev",
+     "criterion": "development_simplicity",
+     "url": "https://pub.dev/api/search?q=habit%20tracker",
+     "source_domain": "pub.dev",
+     "retrieved_at": "2026-12-04T18:06:41+00:00",
+     "excerpt": "pub.dev package search for 'habit tracker' returned 10 packages on its first page (first: madlab, track, minimal_ui). It shows reusable Flutter packages exist, not their quality.",
+     "metrics": {
+      "first_page": 10,
+      "names": [
+       "madlab",
+       "track",
+       "minimal_ui"
+      ]
+     }
+    },
+    {
+     "connector": "npm",
+     "criterion": "development_simplicity",
+     "url": "https://registry.npmjs.org/-/v1/search?text=habit%20tracker&size=5",
+     "source_domain": "registry.npmjs.org",
+     "retrieved_at": "2026-12-04T18:06:41+00:00",
+     "excerpt": "npm registry search for 'habit tracker' matched 14036 packages; top results: joplin-plugin-habit-tracker (29 weekly downloads), squii (23 weekly downloads), joplin-plugin-daily-growth-tracker (24 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+     "metrics": {
+      "total": 14036,
+      "top": [
+       [
+        "joplin-plugin-habit-tracker",
+        29
+       ],
+       [
+        "squii",
+        23
+       ],
+       [
+        "joplin-plugin-daily-growth-tracker",
+        24
+       ]
+      ]
+     }
+    },
+    {
+     "connector": "stackoverflow",
+     "criterion": "problem_importance",
+     "url": "https://api.stackexchange.com/2.3/search/advanced?q=habit%20tracker&site=stackoverflow&filter=total",
+     "source_domain": "api.stackexchange.com",
+     "retrieved_at": "2026-12-04T18:06:41+00:00",
+     "excerpt": "Stack Overflow has 74 public questions matching 'habit tracker'. This measures developer questions, not user demand for an app.",
+     "metrics": {
+      "total": 74
+     }
+    }
+   ],
+   "errors": {}
+  },
+  {
+   "query": "unit converter",
+   "findings": [
+    {
+     "connector": "github",
+     "criterion": "differentiation",
+     "url": "https://api.github.com/search/repositories?q=unit%20converter&sort=stars&order=desc&per_page=3",
+     "source_domain": "api.github.com",
+     "retrieved_at": "2026-12-04T18:06:49+00:00",
+     "excerpt": "GitHub repository search for 'unit converter' matched 27065 public repositories; most starred: angularsen/UnitsNet (2969 stars), sadellie/unitto (759 stars), ferraridamiano/ConverterNOW (636 stars). This shows existing open-source work, not user demand.",
+     "metrics": {
+      "total": 27065,
+      "top": [
+       [
+        "angularsen/UnitsNet",
+        2969
+       ],
+       [
+        "sadellie/unitto",
+        759
+       ],
+       [
+        "ferraridamiano/ConverterNOW",
+        636
+       ]
+      ]
+     }
+    },
+    {
+     "connector": "pubdev",
+     "criterion": "development_simplicity",
+     "url": "https://pub.dev/api/search?q=unit%20converter",
+     "source_domain": "pub.dev",
+     "retrieved_at": "2026-12-04T18:06:49+00:00",
+     "excerpt": "pub.dev package search for 'unit converter' returned 10 packages on its first page (first: unit_converter, units_converter, byte_converter). It shows reusable Flutter packages exist, not their quality.",
+     "metrics": {
+      "first_page": 10,
+      "names": [
+       "unit_converter",
+       "units_converter",
+       "byte_converter"
+      ]
+     }
+    },
+    {
+     "connector": "npm",
+     "criterion": "development_simplicity",
+     "url": "https://registry.npmjs.org/-/v1/search?text=unit%20converter&size=5",
+     "source_domain": "registry.npmjs.org",
+     "retrieved_at": "2026-12-04T18:06:49+00:00",
+     "excerpt": "npm registry search for 'unit converter' matched 103460 packages; top results: data-unit-converter (10522 weekly downloads), ethereum-unit-converter (633 weekly downloads), css-unit-converter (1080113 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+     "metrics": {
+      "total": 103460,
+      "top": [
+       [
+        "data-unit-converter",
+        10522
+       ],
+       [
+        "ethereum-unit-converter",
+        633
+       ],
+       [
+        "css-unit-converter",
+        1080113
+       ]
+      ]
+     }
+    },
+    {
+     "connector": "stackoverflow",
+     "criterion": "problem_importance",
+     "url": "https://api.stackexchange.com/2.3/search/advanced?q=unit%20converter&site=stackoverflow&filter=total",
+     "source_domain": "api.stackexchange.com",
+     "retrieved_at": "2026-12-04T18:06:49+00:00",
+     "excerpt": "Stack Overflow has 7534 public questions matching 'unit converter'. This measures developer questions, not user demand for an app.",
+     "metrics": {
+      "total": 7534
+     }
+    }
+   ],
+   "errors": {}
+  }
+ ],
+ "unavailable": {
+  "google_trends": "no official public API; unofficial scraping is not allowed by its terms",
+  "reddit": "API access needs an approved app and OAuth credentials; not enabled yet",
+  "product_hunt": "API needs a developer token and has commercial-use limits; not enabled yet",
+  "app_stores": "no free public search API; scraping store pages is not allowed"
+ }
+}

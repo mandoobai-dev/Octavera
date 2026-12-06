@@ -1,0 +1,52 @@
+{
+ "app": "Focus Sprints",
+ "run": "47439369925",
+ "source": "saved real build run (GitHub Actions run 47439369925)",
+ "stages": [
+  {
+   "key": "plan",
+   "state": "done"
+  },
+  {
+   "key": "generate",
+   "state": "done"
+  },
+  {
+   "key": "analyze",
+   "state": "done"
+  },
+  {
+   "key": "test",
+   "state": "done"
+  },
+  {
+   "key": "build",
+   "state": "done"
+  },
+  {
+   "key": "package",
+   "state": "done"
+  }
+ ],
+ "log": [
+  "project: generated_project/focus_sprints files: 13 screens: 4 stories: 5",
+  "analyze round 0 errors: 0 flaws: 0",
+  "improve: 3 proposals, analyze errors after improvement: 0",
+  "analyze: 0 errors, 1 warning, 8 infos",
+  "test: 3 passed, 0 failed",
+  "apk: app-release.apk 49,163,898 bytes, SHA-256 3a465777...265531b",
+  "signing: Flutter debug key"
+ ],
+ "versions": [
+  {
+   "version": "0.1.0",
+   "parent": null,
+   "note": "baseline before the automatic improvement (source only)"
+  },
+  {
+   "version": "0.1.1",
+   "parent": "0.1.0",
+   "note": "improved by Octavera, APK built"
+  }
+ ]
+}

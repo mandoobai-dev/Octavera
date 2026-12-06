@@ -1,0 +1,54 @@
+{
+  "name": "Dodge Drift",
+  "description": "A one-finger arcade game where you slide a small ship left and right to dodge falling rocks that speed up over time. Short rounds, local high score, works offline.",
+  "problem": "People want a quick offline game for short breaks that needs no account and no ads.",
+  "audience": "Casual phone players who want a two minute game.",
+  "category": "simple_game",
+  "differentiation": "One control, instant restart, difficulty that ramps smoothly, no ads or network.",
+  "complexity": "low",
+  "effort": "1 week solo",
+  "free_feasibility": "Fully offline, Flutter and Flame only, no servers.",
+  "search_terms": "offline dodge game",
+  "features": [
+    "Drag to move the ship",
+    "Falling rocks that speed up",
+    "Lives and a score",
+    "Local best score",
+    "Instant restart"
+  ],
+  "competitors": [
+    "Space Dodge",
+    "Stack Ball"
+  ],
+  "monetization": [
+    "Free and open source"
+  ],
+  "risks": [
+    "Crowded casual game market"
+  ],
+  "id": "idea-273aeb6deb",
+  "market_evidence": [
+    "GitHub repository search for 'habit tracker offline' matched 1104 public repositories; most starred: InlitX/streak (1321 stars), msbelaid/PlugBrain (115 stars), Kind-Unes/HabitNow (113 stars). This shows existing open-source work, not user demand.",
+    "pub.dev package search for 'habit tracker offline' returned 3 packages on its first page (first: iconmind_flutter, iconoven, dcubo_iconify_arcticons). It shows reusable Flutter packages exist, not their quality.",
+    "npm registry search for 'habit tracker offline' matched 43534 packages; top results: bittorrent-tracker (33177 weekly downloads), canvas-color-tracker (1444064 weekly downloads), @mui/core-downloads-tracker (14660406 weekly downloads). It shows reusable libraries exist, not end-user demand.",
+    "Stack Overflow has 0 public questions matching 'habit tracker offline'. This measures developer questions, not user demand for an app."
+  ],
+  "sources": [
+    {
+      "url": "https://api.github.com/search/repositories?q=habit%20tracker%20offline&sort=stars&order=desc&per_page=3",
+      "retrieved_at": "2026-12-04T18:15:51+00:00"
+    },
+    {
+      "url": "https://pub.dev/api/search?q=habit%20tracker%20offline",
+      "retrieved_at": "2026-12-04T18:15:51+00:00"
+    },
+    {
+      "url": "https://registry.npmjs.org/-/v1/search?text=habit%20tracker%20offline&size=5",
+      "retrieved_at": "2026-12-04T18:15:51+00:00"
+    },
+    {
+      "url": "https://api.stackexchange.com/2.3/search/advanced?q=habit%20tracker%20offline&site=stackoverflow&filter=total",
+      "retrieved_at": "2026-12-04T18:15:52+00:00"
+    }
+  ]
+}

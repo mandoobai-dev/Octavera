@@ -1,0 +1,46 @@
+name: Database CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "db/**"
+      - ".github/workflows/ci-db.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: octavera
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Static validation (real PostgreSQL parser)
+        run: |
+          pip install pglast
+          python db/tests/validate_static.py
+      - name: Apply migrations on real Postgres
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d octavera -v ON_ERROR_STOP=1 -f db/migrations/0001_init.sql
+      - name: Verify all 17 tables exist
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d octavera -v ON_ERROR_STOP=1 -c \
+            "DO \$\$ BEGIN IF (SELECT count(*) FROM information_schema.tables WHERE table_schema='public') <> 17 THEN RAISE EXCEPTION 'expected 17 tables'; END IF; END \$\$;"
