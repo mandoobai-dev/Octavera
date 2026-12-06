@@ -279,6 +279,7 @@ def _builds():
     return GitHubBuilds(
         token=os.environ.get("OCTAVERA_GH_TOKEN", ""),
         store=os.path.join(os.environ.get("OCTAVERA_DATA_DIR", "data"), "builds.json"),
+        mirror=_live_store(),
     )
 
 

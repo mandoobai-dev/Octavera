@@ -134,7 +134,7 @@ def ceo_decide(router: ProviderRouter, state: ProjectState) -> None:
             break
         except (ProviderError, AllProvidersUnavailable) as e:
             err = str(e)
-            instruction += "\nYour previous answer was invalid. JSON only, exactly the schema above."
+            instruction += f"\nYour previous answer was invalid ({err[:300]}). JSON only, exactly the schema above."
     if code_reasons:
         decision = "rejected"
         reasons = code_reasons + ([advice["rationale"]] if advice else [])

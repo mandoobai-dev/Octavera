@@ -98,8 +98,10 @@ def parse_report(manager_key: str, text: str) -> ManagerReport:
     return ManagerReport(manager_key, clean, tuple(evidence), vetoes)
 
 
-_RETRY_NUDGE = ("\nYour previous answer failed strict validation. Answer again "
-                "with JSON only: all 8 criteria, numbers 0-10, no other text.")
+def _retry_nudge(err: object) -> str:
+    """The exact validation error goes back to the model (Batch 2), not a generic line."""
+    return (f"\nYour previous answer failed strict validation: {str(err)[:300]}. Answer again "
+            "with JSON only: all 8 criteria, numbers 0-10, no other text.")
 
 
 def _valid_report(router: ProviderRouter, key: str, idea_text: str, facts: str = "") -> ManagerReport:
@@ -115,7 +117,7 @@ def _valid_report(router: ProviderRouter, key: str, idea_text: str, facts: str =
             return parse_report(key, resp.text)
         except ProviderError as e:
             last_error = e
-            instruction = instruction_for(key, facts) + _RETRY_NUDGE
+            instruction = instruction_for(key, facts) + _retry_nudge(e)
     raise last_error or ProviderError(f"{key}: invalid answer")
 
 

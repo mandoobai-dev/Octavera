@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 from octavera.flaws import find_flaws, flaw_report  # noqa: E402
 from octavera.improve import apply as apply_improvements, bump_pubspec, propose  # noqa: E402
 from octavera.generator import generate_project, parse_analyzer_errors, repair_files, snake  # noqa: E402
+from octavera.repair import run_repair_loop  # noqa: E402
 from octavera.planning import plan_project  # noqa: E402
 from octavera.providers import build_ceo_router_from_env, build_router_from_env  # noqa: E402
 
@@ -74,21 +75,17 @@ def main() -> int:
 
     write()
     subprocess.run(["flutter", "pub", "get"], cwd=root, capture_output=True, text=True)
-    rounds = []
-    for n in range(3):  # analysis, then up to 2 repair rounds
+    def analyze():
         out = subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout
         errs = parse_analyzer_errors(out)
         flaws = find_flaws(plan, files)
-        rounds.append({"round": n, "error_files": {k: len(v) for k, v in errs.items()},
-                       "flaws": {k: v for k, v in flaws.items()}})
-        print("analyze round", n, "errors:", sum(len(v) for v in errs.values()), "flaws:", sum(len(v) for v in flaws.values()))
+        print("analyze errors:", sum(len(v) for v in errs.values()), "flaws:", sum(len(v) for v in flaws.values()))
         if flaws:
             print(flaw_report(flaws))
-        if (not errs and not flaws) or n == 2:
-            break
-        if not repair_files(router, plan, files, out, flaws):
-            break
-        write()
+        return errs, flaws, out
+
+    rounds = run_repair_loop(analyze, lambda out, flaws: repair_files(router, plan, files, out, flaws), write)
+    print("repair stop:", rounds[-1]["stop"] if rounds else "none")
     plan["repair_rounds"] = rounds
     if env.get("IMPROVE") == "1" and not parse_analyzer_errors(subprocess.run(["flutter", "analyze"], cwd=root, capture_output=True, text=True).stdout):
         improve_version(router, plan, files, root, write)

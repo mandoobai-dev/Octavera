@@ -674,13 +674,18 @@ def repair_files(router: ProviderRouter, plan: dict, files: dict[str, str], anal
             continue
         cls = pascal(path.split("/")[-1].removesuffix("_screen.dart")) + "Screen"
         instr = _REPAIR.format(pkg=pkg, extra=extra, models=models_txt, errors="\n".join(errs[:15]), src=files[path], bilingual=BILINGUAL_RULES.format(pkg=pkg))
-        try:
-            resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: repair {path}"[:900],
-                                                   instruction=instr, max_output_tokens=6000))
-            files[path] = validate_screen(resp.text, cls, pkg, deps, bilingual=True)
-            changed.append(path)
-        except (GenerationError, ProviderError, AllProvidersUnavailable):
-            continue
+        rejected = ""
+        for _try in range(2):  # a rejected rewrite is re-asked once with the exact validator message
+            try:
+                resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: repair {path}"[:900],
+                                                       instruction=instr + rejected, max_output_tokens=6000))
+                files[path] = validate_screen(resp.text, cls, pkg, deps, bilingual=True)
+                changed.append(path)
+                break
+            except GenerationError as e:
+                rejected = f"\nYour previous rewrite was rejected ({str(e)[:300]}). Fix it. Dart source only."
+            except (ProviderError, AllProvidersUnavailable):
+                break
     if changed:
         refresh_l10n(router, plan, files)
     return changed

@@ -108,7 +108,8 @@ def _now() -> float:
 class GitHubBuilds:
     def __init__(self, repo: str = "mandoobai-dev/Octavera", workflow: str = WORKFLOW,
                  token: str = "", store: str | Path = "data/builds.json",
-                 fetcher=None, now=_now):
+                 fetcher=None, now=_now, mirror=None):
+        self.mirror = mirror  # durable copy of build records (LiveStore: SQLite or D1); optional
         self.repo, self.workflow = repo, workflow
         self.token = token
         self.store = Path(store)
@@ -141,6 +142,15 @@ class GitHubBuilds:
                 return json.loads(self.store.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 return []
+        # No local file (a free host wipes it on redeploy): restore from the durable copy.
+        if self.mirror is not None:
+            try:
+                builds = self.mirror.list_builds()
+            except Exception:  # noqa: BLE001 - a broken mirror must not break builds
+                builds = []
+            if builds:
+                self._save(builds)
+            return builds
         return []
 
     def _save(self, builds: list[dict]) -> None:
@@ -159,6 +169,11 @@ class GitHubBuilds:
         builds = [b for b in self._load() if b["id"] != rec["id"]]
         builds.append(rec)
         self._save(builds)
+        if self.mirror is not None:
+            try:
+                self.mirror.save_build(rec)
+            except Exception:  # noqa: BLE001 - the local file stays the source if the mirror is down
+                pass
 
     # ---- public API ----
 

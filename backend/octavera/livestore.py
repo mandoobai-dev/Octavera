@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS ideas (
   updated_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ideas_score ON ideas (score DESC, updated_at DESC);
+CREATE TABLE IF NOT EXISTS builds (
+  id TEXT PRIMARY KEY,
+  stage TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  updated_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS manager_runs (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
@@ -153,6 +159,15 @@ class LiveStore:
         self.db.run("INSERT OR REPLACE INTO manager_runs (id, kind, status, payload, created_at) VALUES (?,?,?,?,?)",
                     (str(rec["id"]), str(rec["kind"])[:40], str(rec["status"])[:20],
                      json.dumps(rec, ensure_ascii=False), float(rec.get("at") or self.now())))
+
+    def save_build(self, rec: dict) -> None:
+        """Durable copy of one build record (survives a host redeploy)."""
+        self.db.run("INSERT OR REPLACE INTO builds (id, stage, payload, updated_at) VALUES (?,?,?,?)",
+                    (str(rec["id"]), str(rec.get("stage", ""))[:30], json.dumps(rec, ensure_ascii=False), float(self.now())))
+
+    def list_builds(self, limit: int = 50) -> list[dict]:
+        rows = self.db.run("SELECT payload FROM builds ORDER BY updated_at DESC LIMIT ?", [int(limit)])
+        return [json.loads(r["payload"]) for r in rows]
 
     def list_runs(self, limit: int = 10) -> list[dict]:
         limit = max(1, min(int(limit), 50))
