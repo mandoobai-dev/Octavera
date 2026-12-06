@@ -214,6 +214,13 @@ def _record_run(kind: str, subject: str, evaluations: list[dict], usage: list[di
         pass
 
 
+@app.get("/api/v1/scoring/definitions")
+def scoring_definitions() -> dict:
+    """What a rating of 3, 5 and 8 means for each criterion (shown to the managers too)."""
+    from .rubric import definitions
+    return definitions()
+
+
 @app.get("/api/v1/ideas/rejected")
 def ideas_rejected(limit: int = 50) -> dict:
     """Ideas dropped as duplicates, with the reason and the idea each one matched."""

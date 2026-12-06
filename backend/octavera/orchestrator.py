@@ -11,6 +11,7 @@ from datetime import date
 from typing import Mapping, Sequence
 
 from .managers import MANAGERS
+from .rubric import rubric_text
 from .providers.base import AllProvidersUnavailable, ProviderError, ProviderRequest, ProviderRouter
 from .scoring import CRITERIA, VETO_REASONS, Evidence, ScoreResult, score_idea
 
@@ -22,6 +23,9 @@ _INSTRUCTION_TEMPLATE = """You are the {name} of an app factory. {responsibility
 
 Rate this app idea on each criterion from 0 (worst) to 10 (best):
 {criteria}
+
+What the numbers mean:
+{rubric}
 
 Rules:
 - Answer with JSON only, no other text: {{"ratings": {{"<criterion>": <0-10>, ...all 8...}},
@@ -54,7 +58,7 @@ def instruction_for(manager_key: str, facts: str = "", order: Sequence[str] | No
     criteria = "\n".join(f"- {k} (weight {weights[k]} of 100)" for k in keys)
     return _INSTRUCTION_TEMPLATE.format(
         name=m.name_en, responsibility=m.responsibility_en,
-        criteria=criteria, veto_reasons=", ".join(VETO_REASONS)) + (
+        criteria=criteria, rubric=rubric_text(), veto_reasons=", ".join(VETO_REASONS)) + (
         "\n\nResearch facts fetched by code from public sources (retrieval dates and URLs are "
         "recorded by code; you may rely on these, but do not claim demand from them):\n" + facts
         if facts else "")
