@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
 import '../data/scoring.dart' as scoring;
+import '../services/backend_builds.dart';
+import '../services/saved_ideas.dart';
 import '../l10n.dart';
 import '../theme.dart';
-import '../widgets/gradient_button.dart';
-import '../widgets/sample_banner.dart';
+import '../widgets/spec_components.dart';
+import 'generate_screen.dart';
+import 'saved_ideas_screen.dart';
 import '../widgets/section_header.dart';
 import '../widgets/status_tile.dart';
 
@@ -18,38 +21,47 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    // Clean version: the only real count on a fresh install is the user's
+    // own saved ideas (on-device store). No invented numbers.
     final tiles = <Widget>[
-      StatusTile(label: s.statTotalIdeas, value: s.digits(12), dotColor: AppColors.info),
-      StatusTile(label: s.statApproved, value: s.digits(3), dotColor: AppColors.ok),
-      StatusTile(label: s.statRejected, value: s.digits(4), dotColor: AppColors.failed),
-      StatusTile(label: s.statAppsGenerated, value: s.digits(2), dotColor: AppColors.violet),
-      StatusTile(label: s.statBuildsOk, value: s.digits(5), dotColor: AppColors.ok),
-      StatusTile(label: s.statBuildsFailed, value: s.digits(1), dotColor: AppColors.failed),
-      StatusTile(label: s.statActiveTasks, value: s.digits(3), dotColor: AppColors.degraded),
+      ValueListenableBuilder<List<Map<String, dynamic>>>(
+        valueListenable: savedIdeas.ideas,
+        builder: (context, ideas, _) => StatusTile(
+          label: s.savedIdeasTitle,
+          value: s.digits(ideas.length),
+          dotColor: AppColors.copper,
+          hint: s.savedIdeasTileHint,
+          // The counter used to be dead: tapping it did nothing (user report,
+          // Dec 5). It now opens the Saved ideas screen.
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => const SavedIdeasScreen())),
+        ),
+      ),
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SampleBanner(),
-        const SizedBox(height: 20),
-        SectionHeader(numeral: 'I.', label: s.dashboard),
+        PageHeader(eyebrow: s.eyebrow, title: s.dashboard, subtitle: s.headerSub),
+        const SizedBox(height: 24),
+        SectionHeader(numeral: 'I.', label: s.overview),
         const SizedBox(height: 16),
-        for (var i = 0; i < tiles.length; i += 2) ...[
-          if (i + 1 < tiles.length)
-            Row(children: [Expanded(child: tiles[i]), const SizedBox(width: 12), Expanded(child: tiles[i + 1])])
-          else
-            tiles[i], // 7th tile full width (design spec)
+        for (final tile in tiles) ...[
+          tile,
           const SizedBox(height: 12),
         ],
+        const _BackendStats(),
         const SizedBox(height: 8),
-        GradientButton(label: s.actionSampleReport, icon: Icons.auto_awesome, onPressed: onSampleReport),
+        GenerateCard(title: s.generateTitle, subtitle: s.generateSub, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GenerateScreen()))),
         const SizedBox(height: 24),
         SectionHeader(numeral: 'II.', label: s.latestIdeas),
         const SizedBox(height: 16),
-        for (final idea in sampleIdeas) ...[
-          _IdeaCard(idea: idea, onTap: () => onOpenIdea(idea)),
-          const SizedBox(height: 12),
-        ],
+        if (sampleIdeas.isEmpty)
+          Text(s.ideasEmpty, style: const TextStyle(color: AppColors.textSecondary, height: 1.5))
+        else
+          for (final idea in sampleIdeas) ...[
+            _IdeaCard(idea: idea, onTap: () => onOpenIdea(idea)),
+            const SizedBox(height: 12),
+          ],
       ],
     );
   }
@@ -115,5 +127,61 @@ class _IdeaCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Real backend counts (/api/v1/stats). Nothing is drawn until the backend
+/// answers; on failure it shows one plain line, never invented numbers.
+class _BackendStats extends StatefulWidget {
+  const _BackendStats();
+  @override
+  State<_BackendStats> createState() => _BackendStatsState();
+}
+
+class _BackendStatsState extends State<_BackendStats> {
+  Map<String, dynamic>? _st;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    BackendBuilds().stats().then((v) {
+      if (mounted) setState(() => _st = v);
+    }).catchError((Object _) {
+      if (mounted) setState(() => _failed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final st = _st;
+    if (st == null) {
+      if (!_failed) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          s.isAr ? 'أرقام الخادم غير متاحة الآن (تعذر الاتصال).' : 'Backend numbers unavailable right now (could not connect).',
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+      );
+    }
+    String n(String k) => st[k] is num ? s.digits(st[k] as num) : '-';
+    Widget row(Widget a, Widget b) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]),
+        );
+    return Column(children: [
+      row(StatusTile(label: s.statTotalIdeas, value: n('total_ideas'), dotColor: AppColors.info),
+          StatusTile(label: s.statApproved, value: n('approved'), dotColor: AppColors.ok)),
+      row(StatusTile(label: s.statRejected, value: n('rejected'), dotColor: AppColors.failed),
+          StatusTile(label: s.statAppsGenerated, value: n('apps_generated'), dotColor: AppColors.violet)),
+      row(StatusTile(label: s.statBuildsOk, value: n('builds_ok'), dotColor: AppColors.ok),
+          StatusTile(label: s.statBuildsFailed, value: n('builds_failed'), dotColor: AppColors.failed)),
+      Text(
+        s.isAr ? 'أرقام حقيقية من الخادم. سجل البناء بينمحي مع إعادة نشره.' : 'Real numbers from the backend. Build history resets when it redeploys.',
+        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+      ),
+    ]);
   }
 }

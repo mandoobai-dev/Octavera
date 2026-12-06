@@ -6,6 +6,18 @@ import '../theme.dart';
 /// Serif italic roman numeral in copper + hairline + small mono label
 /// (design spec: "Section header"). The mono label is uppercase in English
 /// only; Arabic labels use normal case in IBM Plex Sans Arabic.
+int _roman(String r) {
+  const v = {'I': 1, 'V': 5, 'X': 10};
+  var t = 0;
+  final x = r.replaceAll('.', '');
+  for (var i = 0; i < x.length; i++) {
+    final c = v[x[i]]!;
+    final n = i + 1 < x.length ? v[x[i + 1]]! : 0;
+    t += c < n ? -c : c;
+  }
+  return t;
+}
+
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.numeral, required this.label});
   final String numeral;
@@ -18,7 +30,7 @@ class SectionHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          numeral,
+          s.isAr ? '${s.digits(_roman(numeral))}.' : numeral,
           style: s.isAr
               // No Naskh font bundled; Arabic numeral uses Plex bold (deviation
               // logged with the owner).

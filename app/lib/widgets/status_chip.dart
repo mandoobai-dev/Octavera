@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import '../theme.dart';
 
 /// Status colour always comes with a text label (design spec rule).
@@ -11,6 +12,7 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = statusColor(statusKey);
+    final isAr = S.of(context).isAr;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -24,7 +26,7 @@ class StatusChip extends StatelessWidget {
           Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 6),
           Flexible(
-            child: Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis, maxLines: 1),
+            child: Text(isAr ? label : label.toUpperCase(), style: (isAr ? const TextStyle(fontFamily: 'IBMPlexSansArabic') : mono(11)).copyWith(fontSize: isAr ? 12 : 11, color: color, fontWeight: FontWeight.w600, letterSpacing: isAr ? 0 : 1.0), overflow: TextOverflow.ellipsis, maxLines: 1),
           ),
         ],
       ),
