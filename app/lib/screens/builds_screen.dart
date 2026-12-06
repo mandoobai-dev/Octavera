@@ -420,7 +420,7 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
                 _liveBuildCard(s, _live!),
                 const SizedBox(height: 16),
               ],
-              _emptyNote(s.builderEmpty),
+              _emptyNote((_live != null && _active(_live!)) ? s.builderWaiting : s.builderEmpty),
             ],
           );
         }
@@ -557,7 +557,7 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
       builder: (context, snap) {
         final b = snap.data;
         if (b == null) return const Center(child: CircularProgressIndicator());
-        if (b.isEmpty) return _emptyTab(s.progressEmpty);
+        if (b.isEmpty) return _emptyTab((_live != null && _active(_live!)) ? s.progressWaiting : s.progressEmpty);
         final stepLabels = {
           'plan': s.stepPlan,
           'generate': s.stepGenerate,

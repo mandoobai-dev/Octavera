@@ -303,7 +303,7 @@ class S {
   String buildStageLabel(String stage) => (isAr ? const {
         'queued': 'في الانتظار',
         'generating': 'يولّد الشيفرة',
-        'building': 'يبني الـ APK',
+        'building': 'جاري بناء التطبيق',
         'done': 'اكتمل',
         'failed': 'فشل',
       } : const {
@@ -339,6 +339,13 @@ class S {
   String get builderEmpty => isAr
       ? 'لا نتائج بناء بعد. ابدأ بناء من شاشة التوليد وبتظهر هنا.'
       : 'No build results yet. Start a build from the Generate screen and it shows up here.';
+  String get builderWaiting => isAr
+      ? 'البناء شغال الآن. النتيجة بتظهر هنا لما يخلص.'
+      : 'A build is running. The result shows here when it finishes.';
+  String get progressWaiting => isAr
+      ? 'البناء شغال الآن. السجل بيتحفظ لما يخلص.'
+      : 'A build is running. The log is saved when it finishes.';
+  String get noVerifiedEvidence => isAr ? 'لا أدلة موثّقة' : 'no verified evidence';
   String get progressEmpty => isAr
       ? 'لا سجل بناء بعد.'
       : 'No build log yet.';

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/scoring.dart' show criteria;
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/section_header.dart';
@@ -101,7 +102,8 @@ class CollaborationScreen extends StatelessWidget {
           Text((score['band_label'] as Map)[s.isAr ? 'ar' : 'en'] as String, style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 4),
           Text(
-            '${s.isAr ? 'ثقة الأدلة' : 'Evidence confidence'}: ${_n(s, score['evidence_confidence'])}',
+            '${s.isAr ? 'ثقة الأدلة' : 'Evidence confidence'}: ${_n(s, score['evidence_confidence'])} / ${s.digits(100)}'
+            '${(score['evidence_confidence'] as num) == 0 ? ' (${s.noVerifiedEvidence})' : ''}',
             style: mono(12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 20),
@@ -112,7 +114,14 @@ class CollaborationScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(children: [
                 Expanded(child: Text(_critLabel(s, e.key))),
-                Text(s.digitsText((e.value as num).toStringAsFixed(1)), style: mono(13, color: AppColors.text)),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(s.digitsText((e.value as num).toStringAsFixed(1)), style: mono(13, color: AppColors.text)),
+                    Text(' / ', style: mono(13, color: AppColors.textSecondary)),
+                    Text(s.digits(criteria[e.key] ?? 0), style: mono(13, color: AppColors.textSecondary)),
+                  ]),
+                ),
               ]),
             ),
         ],
@@ -168,8 +177,8 @@ class CollaborationScreen extends StatelessWidget {
         ..sort((a, b) => (a.value as num).compareTo(b.value as num));
       final lo = r.first, hi = r.last;
       final vetoes = (body['veto_reasons'] as List);
-      text = '${s.isAr ? 'الأدنى' : 'Lowest'}: ${_critLabel(s, lo.key)} ${_n(s, lo.value)}\n'
-          '${s.isAr ? 'الأعلى' : 'Highest'}: ${_critLabel(s, hi.key)} ${_n(s, hi.value)}\n'
+      text = '${s.isAr ? 'الأدنى' : 'Lowest'}: ${_critLabel(s, lo.key)} ${_n(s, lo.value)}/10\n'
+          '${s.isAr ? 'الأعلى' : 'Highest'}: ${_critLabel(s, hi.key)} ${_n(s, hi.value)}/10\n'
           '${vetoes.isEmpty ? (s.isAr ? 'بلا رفض' : 'No veto') : vetoes.join(', ')}';
     } else if (kind == 'disagreement') {
       text = (body['items'] as List).map((i) {
