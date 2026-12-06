@@ -31,10 +31,21 @@ class {cls} extends StatefulWidget {{
 
 class _S extends State<{cls}> {{
   List<Map<String, dynamic>> items = [];
+  bool loading = true;
   @override
   void initState() {{
     super.initState();
-    AppStore.instance.list('Habit').then((v) => setState(() => items = v));
+    _load();
+  }}
+  Future<void> _load() async {{
+    try {{
+      final v = await AppStore.instance.list('Habit');
+      if (mounted) setState(() => items = v);
+    }} catch (_) {{
+      items = [];
+    }} finally {{
+      if (mounted) setState(() => loading = false);
+    }}
   }}
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -50,6 +61,8 @@ def router(by_manager=None, screen_text=None):
         name = "fake"
 
         def generate(self, req: ProviderRequest, timeout_s: float):
+            if req.manager == "development" and "Translate these short app UI texts" in req.instruction:
+                return ProviderResponse("fake", "m", 'Sure: {"0": {"fr": "Habitudes", "es": "Hábitos", "tr": "Alışkanlıklar"}, "9": {"fr": "x"}}', 1, 1)
             if req.manager == "development":
                 cls = req.instruction.split("Class: `class ")[1].split(" ")[0] if "Class: `class " in req.instruction else "HomeScreen"
                 return ProviderResponse("fake", "m", screen_text or SCREEN_SRC.format(cls=cls), 1, 1)
@@ -158,7 +171,7 @@ def test_bilingual_rules_and_branding_files():
     assert "String tr(BuildContext" in files["lib/l10n.dart"]
     assert "ColorScheme.fromSeed" in files["lib/theme.dart"] and "darkTheme()" in files["lib/theme.dart"]
     main = files["lib/main.dart"]
-    assert "Locale('ar')" in main and "GlobalMaterialLocalizations.delegate" in main and "themeMode: ThemeMode.system" in main
+    assert "navigatorKey: appNavKey" in main and "Locale(c)" in main and "GlobalMaterialLocalizations.delegate" in main and "themeMode: ThemeMode.system" in main
     assert "flutter_localizations:" in files["pubspec.yaml"]
     assert files["lib/theme.dart"] == generate_project(router(), plan_project_fixed())["lib/theme.dart"]  # stable colour per name
 
@@ -216,3 +229,50 @@ def test_generated_model_tests_cover_every_model():
     src = gen_model_tests("micro_habit", plan)
     assert "Habit survives a JSON round trip" in src and "package:micro_habit/models/habit.dart" in src
     assert "DateTime.utc" not in src  # no DateTime field in this fixture
+
+
+def test_snake_arabic_names_get_distinct_hash_ids():
+    a, b = snake("روتين صغير"), snake("عادات يومية")
+    assert a != b and a.startswith("app_") and len(a) <= 30 and all(c.isascii() and (c.isalnum() or c == "_") for c in a)
+    assert snake("روتين صغير") == a  # stable
+    assert snake("MicroRoutine") == "microroutine"  # ascii names unchanged
+
+
+def test_store_is_schema_versioned():
+    from octavera.generator import schema_version
+    plan = plan_project_fixed()
+    files = generate_project(router(), plan)
+    v = schema_version(plan)
+    assert f"schema = '{v}'" in files["lib/store.dart"] and "catch (_)" in files["lib/store.dart"]
+    plan["architecture"]["data_models"][0]["fields"].append({"name": "extra", "type": "int"})
+    assert schema_version(plan) != v
+
+
+def test_validator_requires_try_catch_finally_around_store():
+    ok = SCREEN_SRC.format(cls="HomeScreen")
+    bad = ok.replace("finally", "catch (_) {} finally_x").replace("} finally_x {", "}")
+    bad = ok.replace("    } finally {\n      if (mounted) setState(() => loading = false);\n    }", "    }")
+    assert "finally" not in bad
+    with pytest.raises(GenerationError):
+        validate_screen(bad, "HomeScreen", "micro_habit", ["shared_preferences"])
+
+
+def test_five_languages_with_translation_table_and_fallback():
+    from octavera.generator import LANGS, extract_strings, gen_l10n
+    assert list(LANGS) == ["ar", "en", "fr", "es", "tr"]
+    files = generate_project(router(), plan_project_fixed())
+    assert extract_strings(files) == ["t"]  # only the English text of tr(...)
+    l10n = files["lib/l10n.dart"]
+    assert "'fr': {'t': 'Habitudes'}" in l10n and "'es': {'t': 'Hábitos'}" in l10n and "'tr': {'t': 'Alışkanlıklar'}" in l10n
+    main = files["lib/main.dart"]
+    assert "LanguagePickerScreen()" in main and "Lang.load()" in main and "LanguageButton" in main
+    assert "app_language" in l10n and "الاختيار" not in l10n and "اختر اللغة" in l10n
+    # a failing translation call never fails the build: empty tables, English fallback in tr()
+    from octavera.generator import refresh_l10n
+    class Boom:
+        def generate(self, req): raise RuntimeError("down")
+    f2 = dict(files)
+    refresh_l10n(Boom(), plan_project_fixed(), f2)
+    assert "'fr': {}" in f2["lib/l10n.dart"] and "return (t == null || t.isEmpty) ? en : t;" in f2["lib/l10n.dart"]
+    assert "'it'" not in gen_l10n({"it": {"a": "b"}})
+    assert gen_l10n({"fr": {"it's $5": "c'est \\$5"}}).count("\\'") >= 2  # quotes and dollars are escaped for Dart

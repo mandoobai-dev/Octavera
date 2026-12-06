@@ -7,6 +7,8 @@ whole project compiles is decided by `flutter analyze` and `flutter test`
 (run by the workflow), never assumed here."""
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 
 from .planning import ALLOWED_DEPS
@@ -25,9 +27,14 @@ class GenerationError(ValueError):
 
 
 def snake(name: str) -> str:
+    """Dart package id from an app name. A name with letters outside a-z (for example Arabic) gets a short hash of
+    the full name, so two different Arabic names never collapse to the same id (and the same phone package)."""
     s = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
     if not s or not s[0].isalpha():
         s = "app_" + s
+    if any(c.isalpha() and not c.isascii() for c in name):
+        h = hashlib.sha1(name.strip().encode("utf-8")).hexdigest()[:6]
+        return (s.rstrip("_")[:23] + "_" + h).replace("app__", "app_")
     return s[:30]
 
 
@@ -64,24 +71,46 @@ STORE = """import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Local-only storage: each model is a JSON list under its own key.
+/// Local-only storage: each model is a JSON list under its own key. The key carries a schema
+/// version, so data written by another version of the app is never read (no crash, a clean start).
 class AppStore {
   AppStore._();
   static final AppStore instance = AppStore._();
+  static const String schema = '@@SCHEMA@@';
+
+  String _key(String model) => '${model}_$schema';
 
   Future<List<Map<String, dynamic>>> list(String model) async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(model);
-    if (raw == null) return [];
-    return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_key(model));
+      if (raw == null) return [];
+      final out = <Map<String, dynamic>>[];
+      for (final e in jsonDecode(raw) as List) {
+        if (e is Map) out.add(Map<String, dynamic>.from(e));
+      }
+      return out;
+    } catch (_) {
+      return [];
+    }
   }
 
   Future<void> saveAll(String model, List<Map<String, dynamic>> items) async {
     final p = await SharedPreferences.getInstance();
-    await p.setString(model, jsonEncode(items));
+    await p.setString(_key(model), jsonEncode(items));
   }
 }
 """
+
+
+def schema_version(plan: dict) -> str:
+    """Short hash of every model name, field name and type: changes whenever the data shape changes."""
+    shape = [[m["name"], [[f["name"], f["type"]] for f in m["fields"]]] for m in plan["architecture"]["data_models"]]
+    return hashlib.sha1(json.dumps(shape, sort_keys=True).encode()).hexdigest()[:6]
+
+
+def gen_store(plan: dict) -> str:
+    return STORE.replace("@@SCHEMA@@", schema_version(plan))
 
 
 _SEEDS = (0xFF0E7C86, 0xFF5B5BD6, 0xFF2E7D5B, 0xFFB5552B, 0xFF8E4585, 0xFF2F6DB5)
@@ -92,15 +121,195 @@ def seed_color(name: str) -> int:
     return _SEEDS[sum(ord(c) for c in name) % len(_SEEDS)]
 
 
-L10N = """import 'package:flutter/widgets.dart';
+# Ar first, then English and three widely used languages (translated in one extra call per build).
+LANGS = {"ar": "العربية", "en": "English", "fr": "Français", "es": "Español", "tr": "Türkçe"}
+EXTRA_LANGS = ("fr", "es", "tr")
+_LANG_NAMES = {"fr": "French", "es": "Spanish", "tr": "Turkish"}
 
-/// Bilingual text: the Arabic string on an Arabic device, English otherwise.
-/// Layout direction follows the locale automatically.
-String tr(BuildContext context, String en, String ar) =>
-    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+L10N = """import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-bool isArabic(BuildContext context) => Localizations.localeOf(context).languageCode == 'ar';
+/// Supported languages, Arabic first.
+const Map<String, String> kLangs = {@@LANGS@@};
+
+/// The app navigator key: the language dialog opens on it, because its button sits above the Navigator.
+final GlobalKey<NavigatorState> appNavKey = GlobalKey<NavigatorState>();
+
+/// The language the user picked at first launch (null until picked).
+class Lang {
+  Lang._();
+  static final ValueNotifier<String?> current = ValueNotifier<String?>(null);
+
+  static Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getString('app_language');
+      current.value = (v != null && kLangs.containsKey(v)) ? v : null;
+    } catch (_) {
+      current.value = null;
+    }
+  }
+
+  static Future<void> set(String code) async {
+    current.value = code;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('app_language', code);
+    } catch (_) {}
+  }
+}
+
+/// Translations for the languages beyond Arabic and English, keyed by the English text.
+const Map<String, Map<String, String>> _t = {@@TABLE@@};
+
+String _code(BuildContext context) {
+  final c = Lang.current.value ?? Localizations.localeOf(context).languageCode;
+  return kLangs.containsKey(c) ? c : 'en';
+}
+
+/// The text in the chosen language. A missing translation falls back to English.
+String tr(BuildContext context, String en, String ar) {
+  final c = _code(context);
+  if (c == 'ar') return ar;
+  if (c == 'en') return en;
+  final t = _t[c]?[en];
+  return (t == null || t.isEmpty) ? en : t;
+}
+
+bool isArabic(BuildContext context) => _code(context) == 'ar';
+
+/// First launch: the user picks the app language once. Saved in SharedPreferences.
+class LanguagePickerScreen extends StatelessWidget {
+  const LanguagePickerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              const SizedBox(height: 24),
+              const Icon(Icons.language, size: 56),
+              const SizedBox(height: 16),
+              const Text('اختر اللغة / Choose language', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 24),
+              for (final e in kLangs.entries)
+                Card(
+                  child: ListTile(
+                    title: Text(e.value, style: const TextStyle(fontSize: 18)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Lang.set(e.key),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// A small button on every screen to change the language later.
+class LanguageButton extends StatelessWidget {
+  const LanguageButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => PositionedDirectional(
+        bottom: MediaQuery.of(context).padding.bottom + 8,
+        start: 8,
+        child: Opacity(
+          opacity: 0.7,
+          child: Material(
+            type: MaterialType.circle,
+            color: Theme.of(context).colorScheme.primaryContainer,
+            child: IconButton(
+            icon: const Icon(Icons.language, size: 20),
+            onPressed: () => showDialog<void>(
+              context: appNavKey.currentContext!,
+              builder: (c) => SimpleDialog(
+                children: [
+                  for (final e in kLangs.entries)
+                    SimpleDialogOption(
+                      onPressed: () {
+                        Lang.set(e.key);
+                        Navigator.of(c).pop();
+                      },
+                      child: Text(e.value),
+                    ),
+                ],
+              ),
+            ),
+            ),
+          ),
+        ),
+      );
+}
 """
+
+
+def _dart_str(t: str) -> str:
+    return "'" + re.sub(r"([\\$'])", r"\\\1", t.replace("\n", " ")) + "'"
+
+
+def gen_l10n(table: dict[str, dict[str, str]] | None = None) -> str:
+    table = table or {}
+    langs = ", ".join(f"'{k}': {_dart_str(v)}" for k, v in LANGS.items())
+    rows = []
+    for lang in EXTRA_LANGS:
+        pairs = ", ".join(f"{_dart_str(en)}: {_dart_str(tx)}" for en, tx in table.get(lang, {}).items())
+        rows.append(f"'{lang}': {{{pairs}}}")
+    return L10N.replace("@@LANGS@@", langs).replace("@@TABLE@@", ", ".join(rows))
+
+
+_TR_RE = re.compile(r"tr\(\s*context\s*,\s*'((?:\\.|[^'\\\n])*)'\s*,\s*'((?:\\.|[^'\\\n])*)'\s*\)")
+
+
+def extract_strings(files: dict[str, str]) -> list[str]:
+    """Every English text passed to tr(context, 'English', 'Arabic') in the screens, in order, no duplicates."""
+    seen: dict[str, None] = {}
+    for path, src in files.items():
+        if path.startswith("lib/screens/"):
+            for en, _ar in _TR_RE.findall(src):
+                seen.setdefault(en.replace("\\'", "'").replace("\\\\", "\\"), None)
+    return list(seen)
+
+
+_TRANSLATE = """Translate these short app UI texts from English into French (fr), Spanish (es) and Turkish (tr).
+Keep each translation short, natural for a mobile app, same meaning. Keep placeholders like $name or {{0}} unchanged.
+Answer with JSON only: an object whose keys are the numbers below and whose values are objects {{"fr": "...", "es": "...", "tr": "..."}}.
+Texts:
+{items}"""
+
+
+def translate_strings(router: ProviderRouter, plan: dict, strings: list[str]) -> dict[str, dict[str, str]]:
+    """One extra provider call (chunks of 60 texts). Anything missing or malformed is simply left out and the app
+    shows English for it. Never raises: translation must not fail a build."""
+    table: dict[str, dict[str, str]] = {l: {} for l in EXTRA_LANGS}
+    for start in range(0, len(strings), 60):
+        chunk = strings[start:start + 60]
+        items = "\n".join(f"{i}: {t}" for i, t in enumerate(chunk))
+        try:
+            resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: UI translation"[:900],
+                                                   instruction=_TRANSLATE.format(items=items), max_output_tokens=6000))
+            m = re.search(r"\{.*\}", resp.text, re.S)
+            data = json.loads(m.group(0)) if m else {}
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for k, v in data.items():
+            if not (isinstance(v, dict) and str(k).isdigit() and int(k) < len(chunk)):
+                continue
+            for lang in EXTRA_LANGS:
+                tx = v.get(lang)
+                if isinstance(tx, str) and 0 < len(tx) <= 300:
+                    table[lang][chunk[int(k)]] = tx.strip()
+    return table
+
+
+def refresh_l10n(router: ProviderRouter, plan: dict, files: dict[str, str]) -> int:
+    """(Re)build lib/l10n.dart from the screens as they are now. Returns how many texts were collected."""
+    strings = extract_strings(files)
+    files["lib/l10n.dart"] = gen_l10n(translate_strings(router, plan, strings) if strings else {})
+    return len(strings)
 
 
 def gen_theme(name: str) -> str:
@@ -163,30 +372,59 @@ def gen_main(pkg: str, plan: dict) -> str:
     return f"""import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'l10n.dart';
 import 'theme.dart';
 {imports}
 
 void main() => runApp(const GeneratedApp());
 
-class GeneratedApp extends StatelessWidget {{
+class GeneratedApp extends StatefulWidget {{
   const GeneratedApp({{super.key}});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: '{title}',
-        theme: lightTheme(),
-        darkTheme: darkTheme(),
-        themeMode: ThemeMode.system,
-        supportedLocales: const [Locale('en'), Locale('ar')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        initialRoute: '/{screens[0]['id']}',
-        routes: {{
+  State<GeneratedApp> createState() => _GeneratedAppState();
+}}
+
+class _GeneratedAppState extends State<GeneratedApp> {{
+  bool _ready = false;
+
+  @override
+  void initState() {{
+    super.initState();
+    Lang.load().whenComplete(() {{
+      if (mounted) setState(() => _ready = true);
+    }});
+  }}
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+        valueListenable: Lang.current,
+        builder: (context, code, _) => MaterialApp(
+          title: '{title}',
+          navigatorKey: appNavKey,
+          theme: lightTheme(),
+          darkTheme: darkTheme(),
+          themeMode: ThemeMode.system,
+          locale: code == null ? null : Locale(code),
+          supportedLocales: [for (final c in kLangs.keys) Locale(c)],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: !_ready
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+              : (code == null ? const LanguagePickerScreen() : const {pascal(screens[0]['id'])}Screen()),
+          routes: {{
 {routes},
-        }},
+          }},
+          builder: (context, child) => Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (code != null) const LanguageButton(),
+            ],
+          ),
+        ),
       );
 }}
 """
@@ -271,12 +509,13 @@ Each item map has an 'id' (String) you create yourself from DateTime.now().micro
 Allowed imports only: package:flutter/material.dart, dart:async (Timer for timers), dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/l10n.dart, package:{pkg}/models/<file>.dart{extra}.
 Forbidden: network, files, directories, platform channels, URLs, API keys (use only AppStore for data; export by showing text in a dialog).
 Import only what you actually use (unused imports are errors in review). Handle empty and loading states.
+Every AppStore call (list or saveAll) must be inside try {{ }} catch (_) {{ }} finally {{ }}; the finally block sets the loading flag to false (inside setState, only if mounted), so a spinner can never stay forever.
 {bilingual}
 Answer with the Dart source only, no markdown fences, no explanation."""
 
 
 BILINGUAL_RULES = (
-    "The app is bilingual (Arabic and English). Add import 'package:{pkg}/l10n.dart'; and write EVERY user-visible string "
+    "The app supports Arabic and English (a later step translates the English into French, Spanish and Turkish, so keep each English text short, complete and free of $ interpolation; build sentences with + or separate tr calls). Add import 'package:{pkg}/l10n.dart'; and write EVERY user-visible string "
     "as tr(context, 'English text', 'النص العربي'), with a natural Arabic version. Never use tr(...) inside a const expression "
     "(write Text(tr(context, ...)) without const on that widget). Layout must work right-to-left: use EdgeInsetsDirectional and "
     "AlignmentDirectional, never hard-coded left or right. Design: take every colour from Theme.of(context).colorScheme and every "
@@ -322,6 +561,8 @@ def validate_screen(src: str, cls: str, pkg: str, deps: list[str], bilingual: bo
         if not _ARABIC_RE.search(code):
             raise GenerationError("bilingual: Arabic strings are missing")
     bare = _strip_dart_literals(code)
+    if "AppStore" in bare and not (re.search(r"\btry\b", bare) and re.search(r"\bcatch\b", bare) and re.search(r"\bfinally\b", bare)):
+        raise GenerationError("every load from AppStore must be inside try { } catch (_) { } finally { } and the finally block must clear the loading flag")
     for a, b in ("()", "{}", "[]"):
         if bare.count(a) != bare.count(b):
             raise GenerationError(f"unbalanced {a}{b}")
@@ -364,8 +605,8 @@ def generate_project(router: ProviderRouter, plan: dict) -> dict[str, str]:
         "pubspec.yaml": gen_pubspec(pkg, plan),
         "analysis_options.yaml": "include: package:flutter_lints/flutter.yaml\n",
         "lib/main.dart": gen_main(pkg, plan),
-        "lib/store.dart": STORE,
-        "lib/l10n.dart": L10N,
+        "lib/store.dart": gen_store(plan),
+        "lib/l10n.dart": gen_l10n(),
         "lib/theme.dart": gen_theme(plan["name"]),
         "test/widget_test.dart": gen_test(pkg, plan),
         "test/models_test.dart": gen_model_tests(pkg, plan),
@@ -375,6 +616,7 @@ def generate_project(router: ProviderRouter, plan: dict) -> dict[str, str]:
         files[f"lib/models/{camel_file(m['name'])}.dart"] = gen_model(m)
     for s in plan["screens"]:
         files[f"lib/screens/{s['id']}_screen.dart"] = gen_screen(router, plan, s, pkg)
+    refresh_l10n(router, plan, files)
     return files
 
 
@@ -439,4 +681,6 @@ def repair_files(router: ProviderRouter, plan: dict, files: dict[str, str], anal
             changed.append(path)
         except (GenerationError, ProviderError, AllProvidersUnavailable):
             continue
+    if changed:
+        refresh_l10n(router, plan, files)
     return changed
