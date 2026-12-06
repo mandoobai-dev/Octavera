@@ -103,6 +103,7 @@ class _ManagersScreenState extends State<ManagersScreen> {
     } else if (_problem != null) {
       note = ar ? 'تعذر الوصول للخادم: $_problem' : 'Could not reach the backend: $_problem';
     } else {
+      final subj = '${_run?['subject'] ?? ''}';
       final ok = _run?['managers_ok'] ?? 0;
       final total = _run?['managers_total'] ?? 8;
       final label = switch (runStatus) {
@@ -111,8 +112,8 @@ class _ManagersScreenState extends State<ManagersScreen> {
         _ => ar ? 'فشل' : 'failed',
       };
       note = ar
-          ? 'آخر تشغيل حقيقي: $label ($ok من $total مدراء نجحوا)، ${_ago(_run?['at'] as num?, true)}'
-          : 'Last real run: $label ($ok of $total managers ok), ${_ago(_run?['at'] as num?, false)}';
+          ? 'آخر تشغيل حقيقي: $label ($ok من $total مدراء نجحوا)، ${_ago(_run?['at'] as num?, true)}${subj.isEmpty ? '' : '. الموضوع: «$subj»'}'
+          : 'Last real run: $label ($ok of $total managers ok), ${_ago(_run?['at'] as num?, false)}${subj.isEmpty ? '' : '. Subject: "$subj"'}';
     }
     return RefreshIndicator(
       onRefresh: _load,

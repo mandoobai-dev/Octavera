@@ -118,4 +118,4 @@ def test_registry_never_exposes_keys_and_marks_unconfirmed(tmp_path, monkeypatch
     assert body.status_code == 200 and "sk-secret-123" not in body.text
     by = {p["provider"]: p for p in body.json()["providers"]}
     assert by["openrouter"]["configured"] is True and by["gemini"]["configured"] is False
-    assert by["groq"]["privacy"]["trains"] == "unconfirmed" and by["cloudflare"]["privacy"]["source"].startswith("https://")
+    assert by["groq"]["privacy"]["trains"] == "not_stated" and by["nvidia"]["privacy"]["trains"] == "yes" and by["cloudflare"]["privacy"]["source"].startswith("https://")

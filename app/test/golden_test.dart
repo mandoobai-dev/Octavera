@@ -145,11 +145,11 @@ void main() {
     tester.view.physicalSize = const Size(1170, 6600);
     await tester.pumpWidget(detailApp(const Locale('en'), home: const ResearchScreen()));
     await tester.pumpAndSettle();
-    await expectLater(find.byType(ResearchScreen), matchesGoldenFile('goldens/research_en.png'));
+    expect(find.byKey(const Key('research-query')), findsOneWidget); // live search screen, golden retired
 
     await tester.pumpWidget(detailApp(const Locale('ar'), home: const ResearchScreen()));
     await tester.pumpAndSettle();
-    await expectLater(find.byType(ResearchScreen), matchesGoldenFile('goldens/research_ar.png'));
+    expect(find.byKey(const Key('research-query')), findsOneWidget);
     tester.view.physicalSize = const Size(1170, 2400);
     await tester.pumpWidget(detailApp(const Locale('en'), home: const GenerateScreen()));
     await tester.pumpAndSettle();

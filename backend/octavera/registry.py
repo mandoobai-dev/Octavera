@@ -24,14 +24,14 @@ PRIVACY: dict[str, dict] = {
                    "note_en": "Workers AI inputs and outputs are customer content and not used to train generative AI by default.",
                    "note_ar": "مدخلات ومخرجات Workers AI محتوى العميل وما بتُستخدم للتدريب افتراضيًا.",
                    "source": "https://developers.cloudflare.com/workers-ai/platform/data-usage/"},
-    "groq": {"trains": "unconfirmed",
-             "note_en": "Not confirmed. Groq's data page was not read in full.",
-             "note_ar": "غير مؤكد. ما قرأت صفحة بيانات Groq كاملة.",
+    "groq": {"trains": "not_stated",
+             "note_en": "Groq says it does not keep inference data by default. It may log inputs and outputs for up to 30 days to fix errors or check abuse; this can be turned off in Data Controls. Its page does not mention training on prompts.",
+             "note_ar": "Groq بتقول إنها ما بتحتفظ ببيانات الطلبات افتراضيًا. ممكن تسجّل المدخلات والمخرجات لحد 30 يوم لإصلاح الأخطاء أو كشف الإساءة، وبتقدر توقف هالشي من إعدادات البيانات. الصفحة ما بتذكر التدريب على المحتوى.",
              "source": "https://console.groq.com/docs/your-data"},
-    "nvidia": {"trains": "unconfirmed",
-               "note_en": "Not confirmed. NVIDIA's terms were not checked.",
-               "note_ar": "غير مؤكد. ما فحصت شروط NVIDIA.",
-               "source": ""},
+    "nvidia": {"trains": "yes",
+               "note_en": "NVIDIA trial terms (section 3.3) let NVIDIA use prompts and outputs, without naming users, to improve its products including AI models. Trial use only, not for production. Octavera sends generic idea text only, but do not put anything private in an idea.",
+               "note_ar": "شروط NVIDIA التجريبية (البند 3.3) بتسمح لها تستخدم المدخلات والمخرجات، بدون تحديد المستخدم، لتحسين منتجاتها ومنها نماذج الذكاء الاصطناعي. للتجربة فقط وليس للإنتاج. Octavera بتبعت نص فكرة عام فقط، بس لا تكتب شي خاص بالفكرة.",
+               "source": "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf"},
 }
 
 # model id -> (display name, context tokens or None when unknown, free-tier note)

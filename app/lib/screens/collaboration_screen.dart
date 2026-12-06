@@ -78,7 +78,7 @@ class CollaborationScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _liveBanner(s),
+        _liveBanner(s, d['idea_text'] as String),
         const SizedBox(height: 20),
         SectionHeader(numeral: 'I.', label: s.isAr ? 'الفكرة والقرار' : 'IDEA AND DECISION'),
         const SizedBox(height: 12),
@@ -136,7 +136,7 @@ class CollaborationScreen extends StatelessWidget {
     );
   }
 
-  Widget _liveBanner(S s) => Container(
+  Widget _liveBanner(S s, String idea) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: AppColors.ok.withValues(alpha: 0.10),
@@ -148,7 +148,9 @@ class CollaborationScreen extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              s.isAr ? 'تشغيل حقيقي: ٧ مدراء + المدير التنفيذي عبر مزودي الذكاء' : 'LIVE RUN: 7 managers + CEO through real AI providers',
+              s.isAr
+                  ? 'سجل محفوظ من تقييم حقيقي سابق لهالفكرة فقط: «$idea». الخادم لسا ما بيحفظ سجل كل تشغيل.'
+                  : 'SAVED LOG of one earlier real evaluation, for this idea only: "$idea". The backend does not keep a log for every run yet.',
               style: mono(12, color: AppColors.ok).copyWith(letterSpacing: s.isAr ? 0 : 0.6),
             ),
           ),

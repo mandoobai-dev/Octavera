@@ -193,7 +193,7 @@ class _PrivacySectionState extends State<_PrivacySection> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text('${r['provider']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                Text(r['configured'] == true ? (ar ? 'مفعّل' : 'configured') : (ar ? 'غير مفعّل' : 'not configured'),
+                Text(r['configured'] == true ? (ar ? 'مستخدم' : 'in use') : (ar ? 'غير مستخدم' : 'not in use'),
                     style: mono(10, color: AppColors.textSecondary)),
               ]),
               const SizedBox(height: 6),

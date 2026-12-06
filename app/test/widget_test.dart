@@ -8,6 +8,7 @@ import 'package:octavera/data/scoring.dart' as scoring;
 import 'package:octavera/main.dart';
 import 'package:octavera/services/backend_builds.dart' show backendScreensLive;
 import 'package:octavera/screens/apps_screen.dart';
+import 'package:octavera/screens/research_screen.dart';
 import 'package:octavera/screens/score_detail_screen.dart';
 import 'package:octavera/screens/system_screens.dart';
 import 'package:octavera/widgets/manager_card.dart';
@@ -343,6 +344,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('apk: app-release.apk 49,163,898 bytes'), findsOneWidget);
     expect(find.text('SAVED RUN'), findsOneWidget);
+  });
+
+  testWidgets('research screen: search box, honest hint, unavailable sources collapsed', (tester) async {
+    tallSurface(tester);
+    await tester.pumpWidget(testApp(const ResearchScreen()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('research-query')), findsOneWidget);
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.text('Sources not available (4)'), findsOneWidget);
+    expect(find.textContaining('Reddit'), findsNothing); // hidden until expanded
+    await tester.tap(find.text('Sources not available (4)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reddit'), findsOneWidget);
   });
 
   testWidgets('apps tab clean version: honest empty state, no saved runs', (tester) async {

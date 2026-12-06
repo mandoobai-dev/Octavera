@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n.dart';
+import '../services/backend_builds.dart';
 import '../theme.dart';
 import '../widgets/section_header.dart';
 
@@ -13,9 +14,121 @@ const researchAsset = 'assets/data/research_result.json';
 /// from public APIs (URL and retrieval time per fact) and the sources that are
 /// unavailable, with the reason. Findings are saved output of the backend's
 /// research connectors, not sample text.
-class ResearchScreen extends StatelessWidget {
+class ResearchScreen extends StatefulWidget {
   const ResearchScreen({super.key, this.json});
   final String? json;
+
+  @override
+  State<ResearchScreen> createState() => _ResearchScreenState();
+}
+
+class _ResearchScreenState extends State<ResearchScreen> {
+  String? get json => widget.json;
+  final _q = TextEditingController();
+  bool _busy = false;
+  String? _liveQuery;
+  List<Map<String, dynamic>> _findings = const [];
+  Map<String, dynamic> _errors = const {};
+  String? _failure;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final q = _q.text.trim();
+    if (q.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _failure = null;
+    });
+    try {
+      final r = await BackendBuilds().research(q);
+      if (!mounted) return;
+      setState(() {
+        _liveQuery = q;
+        _findings = [for (final f in (r['findings'] as List? ?? const [])) if (f is Map) f.cast<String, dynamic>()];
+        _errors = (r['errors'] as Map?)?.cast<String, dynamic>() ?? const {};
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _failure = e is BuildException ? e.detail : '$e';
+        _busy = false;
+      });
+    }
+  }
+
+  /// Live mode: type a keyword, get only the sources that found something,
+  /// and one short line for those that did not.
+  Widget _live(S s) {
+    final ar = s.isAr;
+    final names = {for (final f in _findings) f['connector'] as String};
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      _banner(s),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            key: const Key('research-query'),
+            controller: _q,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(hintText: ar ? 'اكتب كلمة عامة، مثل: habit tracker' : 'Type a generic keyword, e.g. habit tracker'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          key: const Key('research-go'),
+          onPressed: _busy ? null : _search,
+          child: Text(_busy ? (ar ? 'جاري البحث...' : 'Searching...') : (ar ? 'ابحث' : 'Search')),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      Text(
+        ar ? 'بنعرض بس المصادر اللي لقت نتيجة. لا تكتب بيانات شخصية.' : 'Only sources that found something are shown. No personal data.',
+        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+      ),
+      const SizedBox(height: 16),
+      if (_failure != null) Text(ar ? 'تعذر الوصول للخادم: $_failure' : 'Could not reach the backend: $_failure', style: const TextStyle(color: AppColors.failed)),
+      if (_liveQuery != null) ...[
+        SectionHeader(numeral: 'I.', label: "${ar ? 'استعلام' : 'QUERY'}: $_liveQuery"),
+        const SizedBox(height: 12),
+        if (_findings.isEmpty) Text(ar ? 'ما لقى أي مصدر نتيجة.' : 'No source found a result.', style: const TextStyle(color: AppColors.textSecondary)),
+        for (final f in _findings) ...[
+          _finding(s, f),
+          const SizedBox(height: 10),
+        ],
+        if (_errors.isNotEmpty)
+          Text(
+            (ar ? 'ما رجّعت نتيجة: ' : 'No result from: ') + [for (final e in _errors.entries) '${e.key} (${e.value})'].join(', '),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+          ),
+        if (names.isNotEmpty) const SizedBox(height: 4),
+      ],
+      const SizedBox(height: 16),
+      Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(ar ? 'مصادر غير متاحة (أربعة)' : 'Sources not available (4)', style: const TextStyle(fontSize: 14)),
+          children: [
+            for (final k in _unavail.keys)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('${_unavail[k]![0]}: ${_unavail[k]![1]}', style: const TextStyle(color: AppColors.textSecondary, height: 1.4)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ]);
+  }
 
   Future<Map<String, dynamic>> _load() async =>
       jsonDecode(json ?? await rootBundle.loadString(researchAsset)) as Map<String, dynamic>;
@@ -40,7 +153,7 @@ class ResearchScreen extends StatelessWidget {
     final s = S.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.isAr ? 'مصادر البحث' : 'Research sources')),
-      body: FutureBuilder<Map<String, dynamic>>(
+      body: widget.json == null ? _live(s) : FutureBuilder<Map<String, dynamic>>(
         future: _load(),
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text(s.isAr ? 'تعذر تحميل البيانات' : 'Could not load data'));

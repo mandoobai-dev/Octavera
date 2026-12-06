@@ -112,6 +112,10 @@ class BackendBuilds {
   Future<Map<String, dynamic>> stats() => _call('GET', _u('/api/v1/stats'));
 
   /// Saved evaluated ideas, best first.
+  /// Real public-source research for a keyword: {findings, errors}.
+  Future<Map<String, dynamic>> research(String q) =>
+      _call('GET', _u('/api/v1/research?q=${Uri.encodeQueryComponent(q)}'));
+
   Future<Map<String, dynamic>> ideas() => _call('GET', _u('/api/v1/ideas'));
 
   /// Providers, active models and the privacy line per provider.
