@@ -81,6 +81,12 @@ latest, apk), /projects/{id}/versions.
    deterministic code. The AI never produces the final number (plan sec. 5).
 
 ## Security notes
-- No secrets in the repo; every provider key is an environment variable on the
-  host, held in the owner's vault (plan sec. 14).
-- API keys never reach the Flutter client or generated projects (plan sec. 7).
+- No secrets in the repo.
+- Bring your own key (Dec 6, 2026, supersedes the earlier host-keys design): the
+  app stores the user's own provider keys on the device and sends them as
+  request headers; `octavera/byok.py` builds the provider chain from those
+  headers for one request and drops them. Host provider keys are ignored unless
+  `OCTAVERA_SERVER_KEYS=1`. Keys are never logged, stored in runs or sent to
+  workflows (workflow inputs are visible in logs). Start build is owner-only
+  (403 unless `OCTAVERA_SERVER_KEYS=1`).
+- Keys are not encrypted at rest on the device (SharedPreferences).

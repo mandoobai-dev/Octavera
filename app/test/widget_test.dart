@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:octavera/data/sample_data.dart';
 import 'package:octavera/data/scoring.dart' as scoring;
 import 'package:octavera/main.dart';
-import 'package:octavera/services/backend_builds.dart' show backendScreensLive;
+import 'package:octavera/services/backend_builds.dart' show ProviderKeys, backendScreensLive, urlOpener;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:octavera/screens/apps_screen.dart';
 import 'package:octavera/screens/research_screen.dart';
 import 'package:octavera/screens/score_detail_screen.dart';
@@ -368,5 +369,69 @@ void main() {
     expect(find.text('SAVED RUN'), findsNothing);
     expect(find.text('MicroHabit Loop'), findsNothing);
     expect(find.text('No apps yet. Apps you build show up here.'), findsOneWidget);
+  });
+
+  group('bring your own key', () {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    ProviderKeys.resetCacheForTest();
+    localeNotifier.value = const Locale('en');
+  });
+
+  test('keys are saved, trimmed, mapped to headers and removable', () async {
+    expect(await ProviderKeys.hasAny(), isFalse);
+    await ProviderKeys.set('groq', '  gsk_test_123 ');
+    await ProviderKeys.set('cloudflare', 'cf_tok');
+    await ProviderKeys.set('cloudflare_account', 'acc1');
+    final h = await ProviderKeys.headers();
+    expect(h['X-Groq-Key'], 'gsk_test_123');
+    expect(h['X-Cloudflare-Token'], 'cf_tok');
+    expect(h['X-Cloudflare-Account'], 'acc1');
+    expect(h.containsKey('X-Gemini-Key'), isFalse);
+    // persisted on the device
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString('octavera.provider_key.v1.groq'), 'gsk_test_123');
+    await ProviderKeys.set('groq', '');
+    expect((await ProviderKeys.headers()).containsKey('X-Groq-Key'), isFalse);
+    expect(p.getString('octavera.provider_key.v1.groq'), isNull);
+  });
+
+  testWidgets('settings keys card: typing saves a key, shows count, link opens provider page', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    Uri? opened;
+    urlOpener = (u) async {
+      opened = u;
+      return true;
+    };
+    backendHealthChecker = () async => '0.1.0';
+    addTearDown(() => backendHealthChecker = defaultBackendHealthCheck);
+    await tester.pumpWidget(testApp(const SettingsScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('YOUR AI KEYS'), findsOneWidget);
+    expect(find.textContaining('No key yet'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('key_gemini')), 'gem-test-key');
+    await tester.pumpAndSettle();
+    expect(find.text('Saved keys: 1'), findsOneWidget);
+    expect((await ProviderKeys.headers())['X-Gemini-Key'], 'gem-test-key');
+    await tester.tap(find.byKey(const Key('keylink_groq')));
+    await tester.pumpAndSettle();
+    expect(opened.toString(), 'https://console.groq.com/keys');
+  });
+
+  testWidgets('settings keys card in Arabic', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    localeNotifier.value = const Locale('ar');
+    addTearDown(() => localeNotifier.value = const Locale('en'));
+    backendHealthChecker = () async => '0.1.0';
+    addTearDown(() => backendHealthChecker = defaultBackendHealthCheck);
+    await tester.pumpWidget(testApp(const SettingsScreen(), locale: const Locale('ar')));
+    await tester.pumpAndSettle();
+    expect(find.text('مفاتيحك للذكاء الاصطناعي'), findsOneWidget);
+    expect(find.textContaining('ما في مفتاح بعد'), findsOneWidget);
+  });
   });
 }

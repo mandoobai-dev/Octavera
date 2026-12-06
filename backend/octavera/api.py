@@ -10,7 +10,9 @@ from pydantic import BaseModel, Field
 
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+
+from . import byok
 
 from . import __version__
 from .managers import MANAGERS
@@ -73,16 +75,16 @@ class LiveScoreIn(BaseModel):
 
 
 @app.post("/api/v1/score/live", status_code=200)
-def score_live(body: LiveScoreIn) -> dict:
+def score_live(body: LiveScoreIn, request: Request) -> dict:
     """Live mode: the 7 rating managers produce ratings through the configured
     providers; deterministic code computes the score. 503 when no provider is
     configured (no key) or all fail - never a fabricated answer."""
     from .orchestrator import run_live_scoring
     from .providers import AllProvidersUnavailable, build_router_from_env
 
-    router = build_router_from_env(dict(os.environ), _safe_store())
+    router = build_router_from_env(byok.request_env(request), byok.usage_store(_safe_store()))
     if router is None:
-        raise HTTPException(status_code=503, detail="live AI not configured: set GEMINI_API_KEY/GEMINI_MODEL or OLLAMA_MODEL")
+        raise HTTPException(status_code=503, detail=byok.NO_KEYS_MESSAGE)
     try:
         result, reports = run_live_scoring(router, body.idea_text)
     except AllProvidersUnavailable as e:
@@ -99,17 +101,17 @@ def score_live(body: LiveScoreIn) -> dict:
 
 
 @app.post("/api/v1/evaluate", status_code=200)
-def evaluate(body: LiveScoreIn) -> dict:
+def evaluate(body: LiveScoreIn, request: Request) -> dict:
     """M2: full collaboration run (7 managers, disagreement check, CEO decision).
     503 when no provider is configured; blocked/pending states are reported, never faked."""
     from .collaboration import run_evaluation, state_to_dict
     from .providers import build_router_from_env
 
-    router = build_router_from_env(dict(os.environ), _safe_store())
+    router = build_router_from_env(byok.request_env(request), byok.usage_store(_safe_store()))
     if router is None:
-        raise HTTPException(status_code=503, detail="live AI not configured: set GEMINI_API_KEY/GEMINI_MODEL or OLLAMA_MODEL")
+        raise HTTPException(status_code=503, detail=byok.NO_KEYS_MESSAGE)
     from .providers import build_ceo_router_from_env
-    ceo_router = build_ceo_router_from_env(dict(os.environ), _safe_store())
+    ceo_router = build_ceo_router_from_env(byok.request_env(request), byok.usage_store(_safe_store()))
     out = state_to_dict(run_evaluation(router, body.idea_text, ceo_router))
     out["usage"] = router.usage_log + (ceo_router.usage_log if ceo_router else [])
     _record_run("evaluate", body.idea_text, [out], out["usage"])
@@ -129,7 +131,7 @@ def research(q: str) -> dict:
     has its URL and retrieval time; failing sources are listed in errors."""
     from .research import ConnectorError, ResearchRunner, default_connectors, http_fetcher
     try:
-        findings, errors = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ))).run(q)
+        findings, errors = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ) if byok.server_keys_enabled() else {})).run(q)
     except (ConnectorError, ValueError) as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
     return {"query": q, "findings": [f.__dict__ for f in findings], "errors": errors}
@@ -142,7 +144,7 @@ class DiscoverIn(BaseModel):
 
 
 @app.post("/api/v1/discover", status_code=200)
-def discover(body: DiscoverIn) -> dict:
+def discover(body: DiscoverIn, request: Request) -> dict:
     """M3: Innovation manager proposes ideas, code researches and the 8 managers
     evaluate each. 503 without provider keys."""
     from .discovery import CATEGORIES, IdeaStore
@@ -153,10 +155,10 @@ def discover(body: DiscoverIn) -> dict:
     if topic is None and body.category not in CATEGORIES:
         raise HTTPException(status_code=422, detail=f"category must be one of {list(CATEGORIES)}, or pass text")
     category = body.category if topic is None else (body.category if body.category in CATEGORIES else "custom")
-    router = build_router_from_env(dict(os.environ), _safe_store())
+    router = build_router_from_env(byok.request_env(request), byok.usage_store(_safe_store()))
     if router is None:
-        raise HTTPException(status_code=503, detail="live AI not configured")
-    runner = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ)))
+        raise HTTPException(status_code=503, detail=byok.NO_KEYS_MESSAGE)
+    runner = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ) if byok.server_keys_enabled() else {}))
     store = IdeaStore(os.environ.get("OCTAVERA_IDEA_STORE", "ideas.json"))
     try:  # the durable store survives a redeploy; the JSON file does not
         known = {i["name"] for i in store.ideas()}
@@ -165,7 +167,7 @@ def discover(body: DiscoverIn) -> dict:
                 store.items.append({"idea": idea})
     except Exception:  # noqa: BLE001
         pass
-    ceo = build_ceo_router_from_env(dict(os.environ), _safe_store())
+    ceo = build_ceo_router_from_env(byok.request_env(request), byok.usage_store(_safe_store()))
     try:
         out = discover_and_evaluate(router, ceo, runner, store, category, body.count, topic=topic)
     except AllProvidersUnavailable as e:
@@ -229,21 +231,21 @@ def ideas_rejected(limit: int = 50) -> dict:
 
 
 @app.get("/api/v1/providers/usage")
-def providers_usage() -> dict:
+def providers_usage(request: Request) -> dict:
     """Calls counted today (UTC) per provider, the limit where one is known, and whether the provider is stopped."""
     from .registry import build_registry
     from .usage import UsageCounter, limits_from_env
-    env = dict(os.environ)
+    env = byok.request_env(request)
     limits, margin = limits_from_env(env)
     names = [p["provider"] for p in build_registry(env)["providers"]]
-    return UsageCounter(_live_store(), limits, margin).snapshot(names)
+    return UsageCounter(byok.usage_store(_live_store()), limits, margin).snapshot(names)
 
 
 @app.get("/api/v1/providers/registry")
-def providers_registry() -> dict:
+def providers_registry(request: Request) -> dict:
     """Providers, configured or not, active models, known models and the privacy line per provider."""
     from .registry import build_registry
-    return build_registry(dict(os.environ))
+    return build_registry(byok.request_env(request))
 
 
 @app.get("/api/v1/runs")
@@ -337,8 +339,13 @@ def _build_error(e: Exception) -> HTTPException:
 
 
 @app.post("/api/v1/builds", status_code=200)
-def build_start(body: BuildStartIn) -> dict:
-    """Start a real APK build of an idea on GitHub Actions. One at a time."""
+def build_start(body: BuildStartIn, request: Request) -> dict:
+    """Start a real APK build of an idea on GitHub Actions. One at a time.
+    Builds run on the owner's GitHub account with the owner's keys, so they are
+    off unless the owner turns on OCTAVERA_SERVER_KEYS=1 (a user key is never
+    passed to a workflow: workflow inputs are visible in public logs)."""
+    if not byok.server_keys_enabled():
+        raise HTTPException(status_code=403, detail="builds run on the owner's account and are off in bring-your-own-key mode; self-host Octavera to build with your own keys")
     try:
         return _builds().start(idea=body.idea, idea_file=body.idea_file, improve=body.improve)
     except Exception as e:

@@ -187,6 +187,7 @@ def test_artifact_zip_without_apk_is_an_error(tmp_path):
 # ---- through the HTTP API ----
 
 def api_client(monkeypatch, tmp_path, script, token="tok"):
+    monkeypatch.setenv("OCTAVERA_SERVER_KEYS", "1")  # builds are owner-only (BYOK mode has them off)
     b = builds(tmp_path, script, token=token)
     import octavera.api as api
     monkeypatch.setattr(api, "_builds", lambda: b)

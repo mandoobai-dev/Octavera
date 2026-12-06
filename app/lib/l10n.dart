@@ -278,6 +278,15 @@ class S {
   String get settingsSub => isAr ? 'اللغة والمظهر ومعلومات التطبيق.' : 'Language, appearance and app info.';
   String get themeLabel => isAr ? 'المظهر' : 'Appearance';
   String get darkOnly => isAr ? 'داكن فقط، حسب مواصفة التصميم.' : 'Dark only, per the design spec.';
+  String get keysLabel => isAr ? 'مفاتيحك للذكاء الاصطناعي' : 'YOUR AI KEYS';
+  String get keysExplain => isAr
+      ? 'التطبيق ما بيستعمل مفاتيح أحد غيرك. حط مفتاح مجاني واحد على الأقل. المفاتيح بتنحفظ على جهازك فقط، وبتنرسل مع كل طلب عبر HTTPS، والخادم بيستعملها للطلب نفسه وما بيخزنها ولا بيسجلها. ما بتنشفر على الجهاز.'
+      : 'This app never uses anyone else\'s keys. Add at least one free key. Keys are saved on this device only and sent with each request over HTTPS. The server uses them for that request and does not store or log them. They are not encrypted on the device.';
+  String get keysGetFree => isAr ? 'احصل على مفتاح مجاني' : 'Get a free key';
+  String get keysSaved => isAr ? 'محفوظ' : 'Saved';
+  String get keysNone => isAr ? 'ما في مفتاح بعد: التوليد ما رح يشتغل لحد ما تضيف واحد.' : 'No key yet: generation will not work until you add one.';
+  String keysCount(int n) => isAr ? 'عدد المفاتيح المحفوظة: ${digitsText('$n')}' : 'Saved keys: $n';
+  String get keysNeeded => isAr ? 'أضف مفتاحك المجاني من الإعدادات أولاً.' : 'Add your own free key in Settings first.';
   String get backendLabel => isAr ? 'الخادم' : 'BACKEND';
   String get backendChecking => isAr ? 'يفحص الاتصال بالخادم…' : 'Checking the backend…';
   String backendLiveOk(String version) => isAr

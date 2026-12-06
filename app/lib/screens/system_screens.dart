@@ -264,7 +264,11 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 12),
         const BackendHealthCard(),
         const SizedBox(height: 20),
-        SectionHeader(numeral: 'III.', label: s.appVersionLabel),
+        SectionHeader(numeral: 'III.', label: s.keysLabel),
+        const SizedBox(height: 12),
+        const ProviderKeysCard(),
+        const SizedBox(height: 20),
+        SectionHeader(numeral: 'IV.', label: s.appVersionLabel),
         const SizedBox(height: 12),
         _infoCard('${s.appTitle} ${s.digitsText(kAppVersion)}'),
       ]),
@@ -430,6 +434,106 @@ class LogsScreen extends StatelessWidget {
           ]);
         },
       ),
+    );
+  }
+}
+
+
+/// Settings > YOUR AI KEYS: the user's own free provider keys (bring your own
+/// key). Saved on this device only; see [ProviderKeys] for where they travel.
+class ProviderKeysCard extends StatefulWidget {
+  const ProviderKeysCard({super.key});
+
+  @override
+  State<ProviderKeysCard> createState() => _ProviderKeysCardState();
+}
+
+class _ProviderKeysCardState extends State<ProviderKeysCard> {
+  final Map<String, TextEditingController> _c = {
+    for (final id in ProviderKeys.fields.keys) id: TextEditingController(),
+  };
+  Map<String, String> _saved = {};
+
+  @override
+  void initState() {
+    super.initState();
+    ProviderKeys.all().then((m) {
+      if (!mounted) return;
+      setState(() {
+        _saved = Map<String, String>.from(m);
+        for (final e in m.entries) {
+          _c[e.key]!.text = e.value;
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _change(String id, String v) async {
+    await ProviderKeys.set(id, v);
+    if (!mounted) return;
+    setState(() {
+      if (v.trim().isEmpty) {
+        _saved.remove(id);
+      } else {
+        _saved[id] = v.trim();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final n = _saved.keys.where((k) => k != 'cloudflare_account').length;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(s.keysExplain, style: const TextStyle(fontSize: 13, height: 1.4)),
+        const SizedBox(height: 8),
+        Text(n == 0 ? s.keysNone : s.keysCount(n),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: n == 0 ? AppColors.degraded : AppColors.ok)),
+        for (final e in ProviderKeys.fields.entries) ...[
+          const SizedBox(height: 12),
+          TextField(
+            key: Key('key_${e.key}'),
+            controller: _c[e.key],
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            textDirection: TextDirection.ltr,
+            onChanged: (v) => _change(e.key, v),
+            decoration: InputDecoration(
+              labelText: e.value[1],
+              suffixText: _saved.containsKey(e.key) ? s.keysSaved : null,
+              filled: true,
+              fillColor: AppColors.surfaceRaised,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.border)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.border)),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: Key('keylink_${e.key}'),
+              onPressed: () => urlOpener(Uri.parse(e.value[2])),
+              child: Text(s.keysGetFree, textDirection: s.isAr ? TextDirection.rtl : TextDirection.ltr),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }

@@ -114,7 +114,7 @@ def test_registry_never_exposes_keys_and_marks_unconfirmed(tmp_path, monkeypatch
     monkeypatch.setenv("OCTAVERA_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-secret-123")
     c = TestClient(app)
-    body = c.get("/api/v1/providers/registry")
+    body = c.get("/api/v1/providers/registry", headers={"X-OpenRouter-Key": "sk-secret-123"})
     assert body.status_code == 200 and "sk-secret-123" not in body.text
     by = {p["provider"]: p for p in body.json()["providers"]}
     assert by["openrouter"]["configured"] is True and by["gemini"]["configured"] is False

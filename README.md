@@ -80,10 +80,33 @@ real Postgres service container, but nothing at runtime uses it.
 Environment: copy `backend/.env.example`; see comments there. No secrets in
 this repository, ever.
 
+## Bring your own key
+
+The shared backend holds no provider keys. Each user gets free keys from
+Gemini, Groq, Cloudflare Workers AI, OpenRouter or NVIDIA and pastes them into
+Settings in the app.
+
+Where a key lives:
+- On your device, in the app's private storage (SharedPreferences). It is not
+  encrypted on the device.
+- In transit, as a request header (X-Gemini-Key, X-Groq-Key,
+  X-Cloudflare-Token, X-Cloudflare-Account, X-OpenRouter-Key, X-Nvidia-Key)
+  over HTTPS.
+- In the server's memory for that one request. It is not written to disk, not
+  logged, not stored with runs, and never passed to GitHub Actions.
+
+The server ignores any provider key in its own environment unless the host sets
+`OCTAVERA_SERVER_KEYS=1` (self-hosting or owner use). That flag also turns on
+Start build, which needs `OCTAVERA_GH_TOKEN` and Actions secrets.
+
 ## Known limitations (Dec 6, 2026)
 
-- Live AI needs provider keys on the host. Without any, endpoints answer 503
-  instead of making up results. Tests never touch the network.
+- Bring your own key: every user enters their own free provider keys in the
+  app (Settings > Your AI keys). See "Bring your own key" below. Without a key,
+  AI endpoints answer 503 instead of making up results. Tests never touch the
+  network.
+- Start build (APK generation on GitHub Actions) runs on the owner's account and
+  keys, so it answers 403 on the shared backend. To build, self-host (below).
 - Free-tier providers change daily. Check /api/v1/providers/registry and
   /api/v1/providers/usage; only OpenRouter free has a verified daily limit in
   the code (50 requests). Others are counted but not stopped unless DAILY_LIMITS is set.
@@ -92,7 +115,8 @@ this repository, ever.
 - The Stack Overflow evidence source currently answers HTTP 400 when called from the free Render host (works elsewhere); research then uses the other sources.
 - Render's free disk is wiped on redeploy; the durable store (D1) is what survives.
 - Dart code compiles only in CI here. Nothing is verified on a real phone or emulator.
-- The access key gate (OCTAVERA_API_KEY) is off.
+- The access key gate (OCTAVERA_API_KEY) is off. It is not needed for quota safety: calls without a user key cannot spend any provider quota.
+- The shared call counter does not count per-user keys; each user's provider limits apply to their own key.
 - Flutter flags `package:flutter/material.dart` as deprecated in favor of
   `package:material_ui`, which is not on stable pub yet; analysis runs with
   `--no-fatal-infos` until it is.

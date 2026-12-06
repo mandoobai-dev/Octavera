@@ -65,6 +65,7 @@ class BackendBuilds {
       final req = method == 'POST' ? await c.postUrl(url) : await c.getUrl(url);
       final key = await ApiKeyStore.get();
       if (key.isNotEmpty) req.headers.set(ApiKeyStore.headerName, key);
+      await ProviderKeys.apply(req);
       if (body != null) {
         req.headers.contentType = ContentType.json;
         req.write(jsonEncode(body));
@@ -172,4 +173,74 @@ class ApiKeyStore {
       // Keep the in-memory value for this session if storage fails.
     }
   }
+}
+
+
+/// The user's own free provider keys (bring your own key). They are stored only
+/// on this device (SharedPreferences, app-private storage, not encrypted) and
+/// sent as request headers over HTTPS with each AI call. The server uses them
+/// for that one request only and does not store or log them.
+class ProviderKeys {
+  /// field id -> (request header, label, free key page)
+  static const fields = <String, List<String>>{
+    'gemini': ['X-Gemini-Key', 'Gemini', 'https://aistudio.google.com/apikey'],
+    'groq': ['X-Groq-Key', 'Groq', 'https://console.groq.com/keys'],
+    'cloudflare': ['X-Cloudflare-Token', 'Cloudflare Workers AI token', 'https://dash.cloudflare.com/profile/api-tokens'],
+    'cloudflare_account': ['X-Cloudflare-Account', 'Cloudflare account ID', 'https://dash.cloudflare.com/'],
+    'openrouter': ['X-OpenRouter-Key', 'OpenRouter', 'https://openrouter.ai/keys'],
+    'nvidia': ['X-Nvidia-Key', 'NVIDIA (optional)', 'https://build.nvidia.com/settings/api-keys'],
+  };
+  static const _prefix = 'octavera.provider_key.v1.';
+  static Map<String, String>? _cache;
+
+  static Future<Map<String, String>> all() async {
+    final c = _cache;
+    if (c != null) return c;
+    final out = <String, String>{};
+    try {
+      final p = await SharedPreferences.getInstance();
+      for (final id in fields.keys) {
+        final v = (p.getString('$_prefix$id') ?? '').trim();
+        if (v.isNotEmpty) out[id] = v;
+      }
+    } catch (_) {}
+    return _cache = out;
+  }
+
+  static Future<void> set(String id, String value) async {
+    final v = value.trim();
+    final m = Map<String, String>.from(await all());
+    if (v.isEmpty) {
+      m.remove(id);
+    } else {
+      m[id] = v;
+    }
+    _cache = m;
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (v.isEmpty) {
+        await p.remove('$_prefix$id');
+      } else {
+        await p.setString('$_prefix$id', v);
+      }
+    } catch (_) {}
+  }
+
+  /// Header name -> value for every saved key.
+  static Future<Map<String, String>> headers() async {
+    final m = await all();
+    return {for (final e in m.entries) fields[e.key]![0]: e.value};
+  }
+
+  static Future<void> apply(HttpClientRequest req) async {
+    for (final e in (await headers()).entries) {
+      req.headers.set(e.key, e.value);
+    }
+  }
+
+  /// Tests only: forget the in-memory copy.
+  @visibleForTesting
+  static void resetCacheForTest() => _cache = null;
+
+  static Future<bool> hasAny() async => (await all()).isNotEmpty;
 }

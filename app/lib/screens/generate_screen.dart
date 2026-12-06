@@ -102,6 +102,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
         req.headers.contentType = ContentType.json;
         final key = await ApiKeyStore.get();
         if (key.isNotEmpty) req.headers.set(ApiKeyStore.headerName, key);
+        await ProviderKeys.apply(req);
         req.write(jsonEncode(reqBody));
         final res = await req.close().timeout(const Duration(minutes: 5));
         final body = await res.transform(utf8.decoder).join();
