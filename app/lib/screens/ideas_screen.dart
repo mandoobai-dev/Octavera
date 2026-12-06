@@ -163,12 +163,30 @@ class _IdeaTile extends StatelessWidget {
                 _field(s.isAr ? 'الجمهور' : 'AUDIENCE', idea['audience'] as String),
                 _field(s.isAr ? 'التميز' : 'DIFFERENTIATION', idea['differentiation'] as String),
                 _field(s.isAr ? 'ثقة الأدلة' : 'EVIDENCE CONFIDENCE', s.digitsText('${sc['evidence_confidence']}')),
+                ..._evidence(s, idea),
               ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Evidence rows (link, quote, date) written by code from real findings.
+  /// An idea without any says so plainly instead of hiding the gap.
+  List<Widget> _evidence(S s, Map<String, dynamic> idea) {
+    final raw = idea['evidence'];
+    final rows = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+    if (rows.isEmpty) {
+      return [_field(s.isAr ? 'الدليل' : 'EVIDENCE', s.isAr ? 'لا يوجد دليل مرتبط بهذه الفكرة.' : 'No linked evidence for this idea.')];
+    }
+    return [
+      for (final e in rows.take(5))
+        _field(
+          s.isAr ? 'دليل · ${e['date'] ?? ''}' : 'EVIDENCE · ${e['date'] ?? ''}',
+          '"${e['quote'] ?? ''}"\n${e['url'] ?? ''}',
+        ),
+    ];
   }
 
   Widget _field(String label, String value) => Padding(

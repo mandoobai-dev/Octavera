@@ -44,6 +44,20 @@ CREATE TABLE IF NOT EXISTS manager_runs (
   created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS manager_runs_time ON manager_runs (created_at DESC);
+CREATE TABLE IF NOT EXISTS rejected_ideas (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS provider_usage (
+  day TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0,
+  tokens INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, provider)
+);
 """
 
 
@@ -168,6 +182,45 @@ class LiveStore:
     def list_builds(self, limit: int = 50) -> list[dict]:
         rows = self.db.run("SELECT payload FROM builds ORDER BY updated_at DESC LIMIT ?", [int(limit)])
         return [json.loads(r["payload"]) for r in rows]
+
+    def save_rejected(self, dropped: list[dict]) -> int:
+        """Keep ideas that were dropped (duplicates) with the reason and what they matched."""
+        n = 0
+        for d in dropped:
+            name = str((d.get("idea") or {}).get("name") or d.get("name") or "").strip()
+            if not name:
+                continue
+            rid = hashlib.sha1(f"{name}|{d.get('similar_to','')}".encode("utf-8")).hexdigest()[:16]
+            reason = f"{d.get('reason', 'duplicate')}: matched '{d.get('similar_to', '')}' at {d.get('similarity', '')}"
+            self.db.run("INSERT OR REPLACE INTO rejected_ideas (id, name, reason, payload, created_at) VALUES (?,?,?,?,?)",
+                        (rid, name[:200], reason[:300], json.dumps(d, ensure_ascii=False), self.now()))
+            n += 1
+        return n
+
+    def list_rejected(self, limit: int = 50) -> list[dict]:
+        rows = self.db.run("SELECT name, reason, payload, created_at FROM rejected_ideas ORDER BY created_at DESC LIMIT ?",
+                           [max(1, min(int(limit), 100))])
+        return [{"name": r["name"], "reason": r["reason"], "at": r["created_at"],
+                 "idea": (json.loads(r["payload"]).get("idea") or {})} for r in rows]
+
+    def known_names_and_ideas(self) -> list[dict]:
+        """Ideas saved in the durable store, as dedupe context (the JSON file is lost on a redeploy)."""
+        out = []
+        for r in self.db.run("SELECT payload FROM ideas ORDER BY updated_at DESC LIMIT 200"):
+            idea = (json.loads(r["payload"]).get("idea") or {})
+            if idea.get("name") and idea.get("description"):
+                idea.setdefault("problem", "")
+                out.append(idea)
+        return out
+
+    def add_usage(self, day: str, provider: str, tokens: int = 0) -> None:
+        self.db.run("INSERT OR IGNORE INTO provider_usage (day, provider, requests, tokens) VALUES (?,?,0,0)", (day, provider))
+        self.db.run("UPDATE provider_usage SET requests = requests + 1, tokens = tokens + ? WHERE day = ? AND provider = ?",
+                    (int(tokens), day, provider))
+
+    def get_usage(self, day: str, provider: str) -> tuple[int, int]:
+        rows = self.db.run("SELECT requests, tokens FROM provider_usage WHERE day = ? AND provider = ?", (day, provider))
+        return (int(rows[0]["requests"]), int(rows[0]["tokens"])) if rows else (0, 0)
 
     def list_runs(self, limit: int = 10) -> list[dict]:
         limit = max(1, min(int(limit), 50))

@@ -80,7 +80,7 @@ def score_live(body: LiveScoreIn) -> dict:
     from .orchestrator import run_live_scoring
     from .providers import AllProvidersUnavailable, build_router_from_env
 
-    router = build_router_from_env(dict(os.environ))
+    router = build_router_from_env(dict(os.environ), _safe_store())
     if router is None:
         raise HTTPException(status_code=503, detail="live AI not configured: set GEMINI_API_KEY/GEMINI_MODEL or OLLAMA_MODEL")
     try:
@@ -105,11 +105,11 @@ def evaluate(body: LiveScoreIn) -> dict:
     from .collaboration import run_evaluation, state_to_dict
     from .providers import build_router_from_env
 
-    router = build_router_from_env(dict(os.environ))
+    router = build_router_from_env(dict(os.environ), _safe_store())
     if router is None:
         raise HTTPException(status_code=503, detail="live AI not configured: set GEMINI_API_KEY/GEMINI_MODEL or OLLAMA_MODEL")
     from .providers import build_ceo_router_from_env
-    ceo_router = build_ceo_router_from_env(dict(os.environ))
+    ceo_router = build_ceo_router_from_env(dict(os.environ), _safe_store())
     out = state_to_dict(run_evaluation(router, body.idea_text, ceo_router))
     out["usage"] = router.usage_log + (ceo_router.usage_log if ceo_router else [])
     _record_run("evaluate", body.idea_text, [out], out["usage"])
@@ -153,12 +153,19 @@ def discover(body: DiscoverIn) -> dict:
     if topic is None and body.category not in CATEGORIES:
         raise HTTPException(status_code=422, detail=f"category must be one of {list(CATEGORIES)}, or pass text")
     category = body.category if topic is None else (body.category if body.category in CATEGORIES else "custom")
-    router = build_router_from_env(dict(os.environ))
+    router = build_router_from_env(dict(os.environ), _safe_store())
     if router is None:
         raise HTTPException(status_code=503, detail="live AI not configured")
     runner = ResearchRunner(default_connectors(), http_fetcher(dict(os.environ)))
     store = IdeaStore(os.environ.get("OCTAVERA_IDEA_STORE", "ideas.json"))
-    ceo = build_ceo_router_from_env(dict(os.environ))
+    try:  # the durable store survives a redeploy; the JSON file does not
+        known = {i["name"] for i in store.ideas()}
+        for idea in _live_store().known_names_and_ideas():
+            if idea["name"] not in known:
+                store.items.append({"idea": idea})
+    except Exception:  # noqa: BLE001
+        pass
+    ceo = build_ceo_router_from_env(dict(os.environ), _safe_store())
     try:
         out = discover_and_evaluate(router, ceo, runner, store, category, body.count, topic=topic)
     except AllProvidersUnavailable as e:
@@ -166,8 +173,10 @@ def discover(body: DiscoverIn) -> dict:
         raise HTTPException(status_code=503, detail=str(e)) from None
     _record_run("discover", topic or category, [r.get("evaluation") or {} for r in out.get("results", [])],
                 router.usage_log + (ceo.usage_log if ceo else []))
+    rejected = out.pop("rejected_records", [])
     try:  # persistence must never break a successful discovery
         _live_store().save_results(category, out.get("results", []))
+        _live_store().save_rejected(rejected)
     except Exception:  # noqa: BLE001
         pass
     return out
@@ -188,6 +197,14 @@ def _live_store():
     return _LIVE[key]
 
 
+def _safe_store():
+    """The store for the usage counter, or None when it cannot open (a run must not fail for the counter)."""
+    try:
+        return _live_store()
+    except Exception:
+        return None
+
+
 def _record_run(kind: str, subject: str, evaluations: list[dict], usage: list[dict], error: str | None = None) -> None:
     """Persist an honest manager-run record. Recording must never break a run."""
     try:
@@ -195,6 +212,24 @@ def _record_run(kind: str, subject: str, evaluations: list[dict], usage: list[di
         _live_store().save_run(build_run(kind, subject, evaluations, usage, error))
     except Exception:  # noqa: BLE001
         pass
+
+
+@app.get("/api/v1/ideas/rejected")
+def ideas_rejected(limit: int = 50) -> dict:
+    """Ideas dropped as duplicates, with the reason and the idea each one matched."""
+    rows = _live_store().list_rejected(limit=limit)
+    return {"rejected": rows, "count": len(rows)}
+
+
+@app.get("/api/v1/providers/usage")
+def providers_usage() -> dict:
+    """Calls counted today (UTC) per provider, the limit where one is known, and whether the provider is stopped."""
+    from .registry import build_registry
+    from .usage import UsageCounter, limits_from_env
+    env = dict(os.environ)
+    limits, margin = limits_from_env(env)
+    names = [p["provider"] for p in build_registry(env)["providers"]]
+    return UsageCounter(_live_store(), limits, margin).snapshot(names)
 
 
 @app.get("/api/v1/providers/registry")

@@ -24,7 +24,13 @@ def manager_prefs_from_env(env: dict[str, str]) -> dict[str, str]:
     return {str(k): str(v) for k, v in data.items()}
 
 
-def build_router_from_env(env: dict[str, str] | None = None) -> ProviderRouter | None:
+def _usage(env, store):
+    from ..usage import UsageCounter, limits_from_env
+    limits, margin = limits_from_env(env)
+    return UsageCounter(store, limits, margin)
+
+
+def build_router_from_env(env: dict[str, str] | None = None, store=None) -> ProviderRouter | None:
     """Router for live mode (the 7 rating managers). Fallback chain order per
     the owner ruling (Dec 4): Gemini (GEMINI_MODEL, free Flash-Lite), then
     Groq, Cloudflare Workers AI, OpenRouter :free, NVIDIA NIM (optional), then
@@ -46,10 +52,11 @@ def build_router_from_env(env: dict[str, str] | None = None) -> ProviderRouter |
         providers.append(OllamaProvider(env["OLLAMA_MODEL"], env.get("OLLAMA_BASE_URL", "http://localhost:11434")))
     if not providers:
         return None
-    return ProviderRouter(providers=providers, guard=OutboundGuard(), manager_prefs=manager_prefs_from_env(env))
+    return ProviderRouter(providers=providers, guard=OutboundGuard(), manager_prefs=manager_prefs_from_env(env),
+                          usage=_usage(env, store))
 
 
-def build_ceo_router_from_env(env: dict[str, str] | None = None) -> ProviderRouter | None:
+def build_ceo_router_from_env(env: dict[str, str] | None = None, store=None) -> ProviderRouter | None:
     """Router for the CEO decision only (owner ruling, Dec 4): a bigger Gemini
     (GEMINI_CEO_MODEL) first, then the same free chain as the raters. The CEO
     approves or rejects; it never produces criterion ratings."""
@@ -60,9 +67,9 @@ def build_ceo_router_from_env(env: dict[str, str] | None = None) -> ProviderRout
     if env.get("GEMINI_API_KEY") and env.get("GEMINI_CEO_MODEL"):
         from .gemini import GeminiProvider
         providers.append(GeminiProvider(env["GEMINI_API_KEY"], env["GEMINI_CEO_MODEL"]))
-    raters = build_router_from_env(env)
+    raters = build_router_from_env(env, store)
     if raters:
         providers.extend(raters.providers)
     if not providers:
         return None
-    return ProviderRouter(providers=providers, guard=OutboundGuard())
+    return ProviderRouter(providers=providers, guard=OutboundGuard(), usage=_usage(env, store))

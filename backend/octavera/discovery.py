@@ -151,16 +151,50 @@ def similarity_matrix(a: dict, others: list[dict]) -> list[float]:
     return [cos(va, vec(d)) for d in docs[1:]]
 
 
+def _norm_name(name: str) -> list[str]:
+    return sorted(w for w in re.findall(r"[a-z0-9]+", name.lower()) if w not in _STOP and len(w) > 2)
+
+
+def _jaccard(a, b) -> float:
+    a, b = set(a), set(b)
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+def _feature_tokens(idea: dict) -> list[str]:
+    return [w for f in idea.get("features", []) for w in re.findall(r"[a-z0-9]+", f.lower())
+            if w not in _STOP and len(w) > 2]
+
+
+def duplicate_score(idea: dict, other: dict, cosine: float) -> tuple[float, str]:
+    """Strongest of three lexical signals: TF-IDF cosine on the text, the same
+    name once stop words are removed (or a near-identical one), and a shared
+    name plus shared feature words. Still lexical, not semantic."""
+    na, nb = _norm_name(idea["name"]), _norm_name(other["name"])
+    nj = _jaccard(na, nb)
+    if na and na == nb:
+        return 1.0, "same name"
+    if nj >= 0.8:
+        return round(max(cosine, nj), 2), "near-identical name"
+    fj = _jaccard(_feature_tokens(idea), _feature_tokens(other))
+    if nj >= 0.3 and fj >= 0.6:
+        return round(max(cosine, (nj + fj) / 2 + 0.2), 2), "similar name and features"
+    return cosine, "similar text"
+
+
 def split_duplicates(new: list[dict], existing: list[dict], threshold: float = SIMILARITY_THRESHOLD):
+    """Returns (kept, dropped). Each dropped record keeps the reason, the idea it
+    matched and the idea itself, so a rejected idea is never lost silently."""
     kept: list[dict] = []
     dropped: list[dict] = []
     pool = list(existing)
     for idea in new:
         if pool:
             sims = similarity_matrix(idea, pool)
-            j = max(range(len(sims)), key=sims.__getitem__)
-            if sims[j] >= threshold:
-                dropped.append({"name": idea["name"], "similar_to": pool[j]["name"], "similarity": round(sims[j], 2)})
+            scored = [duplicate_score(idea, pool[i], sims[i]) for i in range(len(pool))]
+            j = max(range(len(scored)), key=lambda i: scored[i][0])
+            if scored[j][0] >= threshold:
+                dropped.append({"name": idea["name"], "similar_to": pool[j]["name"],
+                                "similarity": round(scored[j][0], 2), "reason": scored[j][1], "idea": idea})
                 continue
         kept.append(idea)
         pool.append(idea)

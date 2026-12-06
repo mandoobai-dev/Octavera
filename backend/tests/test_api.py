@@ -55,7 +55,7 @@ def test_live_endpoint_with_fake_router():
     original = api.build_router_from_env if hasattr(api, "build_router_from_env") else None
     import octavera.providers as prov
     old = prov.build_router_from_env
-    prov.build_router_from_env = lambda env=None: ProviderRouter(providers=[Fake()], guard=OutboundGuard(), retries=0)
+    prov.build_router_from_env = lambda env=None, store=None: ProviderRouter(providers=[Fake()], guard=OutboundGuard(), retries=0)
     try:
         import importlib
         importlib.reload(api)

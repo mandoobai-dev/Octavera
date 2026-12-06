@@ -127,6 +127,9 @@ class ProviderRouter:
     # provider is tried first for that manager; the rest of the shared chain
     # follows in its usual order, so a missing key or a 429 falls back silently.
     manager_prefs: dict[str, str] = field(default_factory=dict)
+    # Optional usage.UsageCounter: counts calls per provider per day and skips a
+    # provider before its daily limit (proactive stop), never after the 429.
+    usage: object = None
 
     def _ordered(self, manager: str) -> list[Provider]:
         pref = self.manager_prefs.get(manager)
@@ -143,12 +146,19 @@ class ProviderRouter:
         for p in self._ordered(request.manager):
             label = f"{p.name}:{getattr(p, 'model', '')}" if getattr(p, "model", "") else p.name
             quota = self.quotas.get(p.name)
+            if self.usage is not None:
+                why = self.usage.stop_reason(p.name)
+                if why:
+                    failures[label] = why
+                    continue
             attempts = self.retries + 1
             for attempt in range(attempts):
                 try:
                     if quota:
                         quota.check()
                     t0 = time.monotonic()
+                    if self.usage is not None:
+                        self.usage.add(p.name)  # counts the call, success or not
                     resp = p.generate(request, self.timeout_s)
                     if not resp.text.strip():
                         raise ProviderError("empty answer")

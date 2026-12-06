@@ -82,8 +82,8 @@ def test_store_roundtrip_and_endpoints(tmp_path, monkeypatch):
 def test_evaluate_endpoint_records_a_run(tmp_path, monkeypatch):
     monkeypatch.setenv("OCTAVERA_DATA_DIR", str(tmp_path))
     r = make_router()
-    monkeypatch.setattr("octavera.providers.build_router_from_env", lambda env=None: r)
-    monkeypatch.setattr("octavera.providers.build_ceo_router_from_env", lambda env=None: r)
+    monkeypatch.setattr("octavera.providers.build_router_from_env", lambda env=None, store=None: r)
+    monkeypatch.setattr("octavera.providers.build_ceo_router_from_env", lambda env=None, store=None: r)
     c = TestClient(app)
     assert c.post("/api/v1/evaluate", json={"idea_text": IDEA}).status_code == 200
     latest = c.get("/api/v1/runs/latest").json()
