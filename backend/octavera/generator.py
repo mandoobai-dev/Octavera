@@ -495,6 +495,93 @@ def gen_model_tests(pkg: str, plan: dict) -> str:
 
 # ----------------------------- AI-written screens --------------------------
 
+# ---- Batch 4: allowed widgets and screen templates --------------------------
+# A generated screen may call only these classes (plus classes it declares itself,
+# the plan's model classes and the AppStore). Anything else is rejected with its
+# name, and the model is asked again. The list is deliberately wide: it blocks
+# invented widgets, not normal Material 3 layout.
+ALLOWED_CLASSES = frozenset("""
+Scaffold AppBar SafeArea Column Row Stack Positioned PositionedDirectional Expanded Flexible Spacer Center Align
+Padding SizedBox Container DecoratedBox ConstrainedBox FractionallySizedBox AspectRatio Wrap
+ListView GridView SingleChildScrollView CustomScrollView SliverList SliverToBoxAdapter SliverAppBar SliverPadding
+Card ListTile ExpansionTile Divider Chip ChoiceChip FilterChip InputChip ActionChip CircleAvatar Icon Image
+Text RichText TextSpan SelectableText TextField TextFormField Form DropdownButton DropdownMenuItem DropdownButtonFormField
+SegmentedButton ButtonSegment Switch SwitchListTile Checkbox CheckboxListTile Radio RadioListTile Slider RangeSlider
+ElevatedButton FilledButton FilledButton OutlinedButton TextButton IconButton FloatingActionButton
+SnackBar AlertDialog SimpleDialog BottomSheet NavigationBar NavigationDestination NavigationRail BottomNavigationBar
+BottomNavigationBarItem TabBar Tab TabBarView DefaultTabController Drawer DrawerHeader PopupMenuButton PopupMenuItem
+CircularProgressIndicator LinearProgressIndicator RefreshIndicator Tooltip Dismissible Draggable DragTarget
+GestureDetector InkWell Ink Material Opacity AnimatedContainer AnimatedOpacity AnimatedSwitcher AnimatedSize
+FadeTransition ScaleTransition SlideTransition Hero Visibility Offstage IgnorePointer AbsorbPointer
+LayoutBuilder MediaQuery Builder StatefulBuilder FutureBuilder StreamBuilder ValueListenableBuilder
+Theme ThemeData ColorScheme TextStyle BoxDecoration BoxShadow BorderRadius BorderRadiusDirectional Radius Border
+BorderSide RoundedRectangleBorder StadiumBorder CircleBorder OutlineInputBorder InputDecoration EdgeInsets
+EdgeInsetsDirectional Alignment AlignmentDirectional Offset Size Rect Color Colors Icons Curves Duration DateTime
+TimeOfDay DateTimeRange TextEditingController ScrollController FocusNode GlobalKey ValueNotifier
+Navigator MaterialPageRoute ScaffoldMessenger Timer Random Future Stream Completer Map List Set String int double
+num bool Object Exception Error StateError ArgumentError FormatException RegExp Uri Duration Stopwatch
+JsonEncoder JsonDecoder LinearGradient RadialGradient Transform Matrix4 FittedBox ClipRRect ClipOval
+CustomPaint CustomPainter Canvas Paint Path TextAlign FontWeight Key State StatefulWidget StatelessWidget Widget
+BuildContext VoidCallback AppStore DateFormat NumberFormat Uuid MainAxisAlignment CrossAxisAlignment
+Function Directionality ColoredBox SnackBarAction AlwaysScrollableScrollPhysics BouncingScrollPhysics ClampingScrollPhysics
+NeverScrollableScrollPhysics IntrinsicHeight IntrinsicWidth BoxConstraints SliverChildBuilderDelegate SliverChildListDelegate
+SliverGridDelegateWithFixedCrossAxisCount SliverGridDelegateWithMaxCrossAxisExtent TextInputType TextInputAction
+FilteringTextInputFormatter LengthLimitingTextInputFormatter PageView PageController Scrollbar SliverFillRemaining Semantics
+MergeSemantics ExcludeSemantics VerticalDivider ButtonStyle SearchBar Badge SweepGradient ShaderMask BackdropFilter
+WidgetStateProperty MaterialStateProperty TweenAnimationBuilder Tween AnimationController CurvedAnimation Animation
+StrutStyle LimitedBox UnconstrainedBox OverflowBox Baseline Table TableRow TableCell DataTable DataColumn DataRow DataCell
+Stepper Step ReorderableListView KeyedSubtree ValueKey ObjectKey UniqueKey PageStorageKey EdgeInsetsGeometry TextDirection
+ImageIcon IconData RotatedBox RotationTransition AnimatedBuilder AnimatedPositioned AnimatedCrossFade AnimatedDefaultTextStyle
+AnimatedList Listener NotificationListener Focus FocusScope PopScope ListBody Locale TextEditingValue TextSelection
+Clipboard ClipboardData HapticFeedback SystemMouseCursors MouseRegion ThemeMode Placeholder
+""".split())
+
+_CALL_RE = re.compile(r"(?<![\w.$])(?:const\s+|new\s+)?([A-Z][A-Za-z0-9_]*)\s*(?:<[^>()]*>)?\s*\(")
+_DECL_RE = re.compile(r"\b(?:class|enum|mixin|typedef|extension)\s+([A-Z][A-Za-z0-9_]*)")
+
+
+def disallowed_classes(code: str, model_names: set[str]) -> list[str]:
+    """Class names called in the code that are neither allowed, declared in the file nor plan models."""
+    bare = _strip_dart_literals(code)
+    declared = set(_DECL_RE.findall(bare))
+    called = set(_CALL_RE.findall(bare))
+    return sorted(c for c in called if c not in ALLOWED_CLASSES and c not in declared and c not in model_names)
+
+
+SCREEN_TEMPLATES = {
+    "list": ("a list of saved items", "Scaffold(appBar, body: loading ? Center(CircularProgressIndicator) : items.isEmpty ? empty state (Icon + Text) : "
+             "ListView.separated of Card/ListTile with Dismissible or trailing delete IconButton, floatingActionButton to add)"),
+    "form": ("a form that creates or edits one item", "Scaffold(appBar, body: Form(ListView of TextFormField/DropdownButtonFormField/Switch, "
+             "validator on each required field, FilledButton Save that calls AppStore.saveAll then Navigator.pop))"),
+    "detail": ("one item with its details and actions", "Scaffold(appBar, body: ListView of Card sections with label/value rows, "
+               "OutlinedButton for secondary actions, FilledButton for the main action)"),
+    "dashboard": ("a summary of numbers and recent items", "Scaffold(appBar, body: ListView: Wrap of stat Cards (big number + label), "
+                  "then a recent-items list, and an empty state when there is no data)"),
+    "tracker": ("a daily tracker with a counter, a timer or a check-off", "Scaffold(appBar, body: Column: big current value, "
+                "row of FilledButton actions, then today's entries list; persist each action through AppStore)"),
+    "settings": ("simple settings", "Scaffold(appBar, body: ListView of SwitchListTile/ListTile rows saved through AppStore)"),
+}
+
+
+def pick_template(screen: dict) -> str:
+    text = " ".join([screen.get("id", ""), screen.get("name", ""), screen.get("purpose", ""), " ".join(screen.get("elements", []))]).lower()
+    order = (("settings", ("setting", "preference")), ("form", ("form", "add ", "create", "edit", "input", "new ")),
+             ("dashboard", ("dashboard", "summary", "overview", "stats", "home")),
+             ("tracker", ("track", "counter", "timer", "streak", "log")),
+             ("detail", ("detail", "view ", "profile")), ("list", ("list", "history", "items", "all ")))
+    for key, words in order:
+        if any(w in text for w in words):
+            return key
+    return "list"
+
+
+def template_text(screen: dict) -> str:
+    key = pick_template(screen)
+    what, skeleton = SCREEN_TEMPLATES[key]
+    return (f"Start from the '{key}' layout ({what}): {skeleton}. This is a layout shape to follow, not code to copy; "
+            "keep it complete and working.")
+
+
 _SCREEN_INSTR = """You are the Development Director. Write ONE complete Flutter (Dart 3, Material 3) screen file.
 Class: `class {cls} extends StatefulWidget` with `const {cls}({{super.key}});`. It must be a working screen, not a placeholder:
 real state with setState, real input handling, real persistence through the store below.
@@ -508,6 +595,8 @@ never call toMap, copyWith, fromMap or any other method. Save with item.toJson()
 Each item map has an 'id' (String) you create yourself from DateTime.now().microsecondsSinceEpoch.toString().
 Allowed imports only: package:flutter/material.dart, dart:async (Timer for timers), dart:convert, dart:math, package:{pkg}/store.dart, package:{pkg}/l10n.dart, package:{pkg}/models/<file>.dart{extra}.
 Forbidden: network, files, directories, platform channels, URLs, API keys (use only AppStore for data; export by showing text in a dialog).
+{template}
+Use only these widget and helper classes: {allowed}. Any other class name is rejected.
 Import only what you actually use (unused imports are errors in review). Handle empty and loading states.
 Every AppStore call (list or saveAll) must be inside try {{ }} catch (_) {{ }} finally {{ }}; the finally block sets the loading flag to false (inside setState, only if mounted), so a spinner can never stay forever.
 {bilingual}
@@ -535,7 +624,8 @@ def _strip_dart_literals(code: str) -> str:
     return code
 
 
-def validate_screen(src: str, cls: str, pkg: str, deps: list[str], bilingual: bool = False) -> str:
+def validate_screen(src: str, cls: str, pkg: str, deps: list[str], bilingual: bool = False,
+                    model_names: set[str] | None = None) -> str:
     code = src.strip()
     code = re.sub(r"^```(?:dart)?\s*", "", code)
     code = re.sub(r"\s*```$", "", code).strip()
@@ -563,6 +653,10 @@ def validate_screen(src: str, cls: str, pkg: str, deps: list[str], bilingual: bo
     bare = _strip_dart_literals(code)
     if "AppStore" in bare and not (re.search(r"\btry\b", bare) and re.search(r"\bcatch\b", bare) and re.search(r"\bfinally\b", bare)):
         raise GenerationError("every load from AppStore must be inside try { } catch (_) { } finally { } and the finally block must clear the loading flag")
+    if model_names is not None:
+        bad = disallowed_classes(code, model_names)
+        if bad:
+            raise GenerationError("these classes are not in the allowed list: " + ", ".join(bad[:8]))
     for a, b in ("()", "{}", "[]"):
         if bare.count(a) != bare.count(b):
             raise GenerationError(f"unbalanced {a}{b}")
@@ -576,7 +670,8 @@ def gen_screen(router: ProviderRouter, plan: dict, screen: dict, pkg: str) -> st
     extra = "".join(f", package:{d}/{d}.dart" for d in deps if d != "shared_preferences")
     instr = _SCREEN_INSTR.format(cls=cls, name=screen["name"], purpose=screen["purpose"], elements="; ".join(screen["elements"]),
                                  nav=", ".join(screen["navigates_to"]) or "none", pkg=pkg, models=models, extra=extra,
-                                 bilingual=BILINGUAL_RULES.format(pkg=pkg))
+                                 bilingual=BILINGUAL_RULES.format(pkg=pkg), template=template_text(screen),
+                                 allowed=" ".join(sorted(ALLOWED_CLASSES)))
     err: Exception | None = None
     last_text = ""
     for _ in range(3):
@@ -584,7 +679,8 @@ def gen_screen(router: ProviderRouter, plan: dict, screen: dict, pkg: str) -> st
             resp = router.generate(ProviderRequest(manager="development", idea_text=f"{plan['name']}: {plan['prd']['summary']}"[:900],
                                                    instruction=instr, max_output_tokens=6000))
             last_text = resp.text
-            return validate_screen(resp.text, cls, pkg, deps, bilingual=True)
+            return validate_screen(resp.text, cls, pkg, deps, bilingual=True,
+                                   model_names={m["name"] for m in plan["architecture"]["data_models"]})
         except (GenerationError, ProviderError, AllProvidersUnavailable) as e:
             err = e
             if last_text:
