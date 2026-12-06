@@ -99,12 +99,6 @@ this repository, ever.
 - Design hex values are estimates from a reference JPEG; confirm on a real
   phone (docs/DESIGN_SPEC.md).
 
-## Credits
-
-Built with the help of Instinct, an AI assistant.
-
-بُني بمساعدة Instinct، مساعد ذكاء اصطناعي.
-
 ## License
 
 MIT, see [LICENSE](LICENSE). Bundled fonts are under the SIL Open Font License,
