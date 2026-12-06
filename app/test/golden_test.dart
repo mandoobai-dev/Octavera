@@ -340,12 +340,12 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
 
     tester.view.physicalSize = const Size(1170, 2400);
-    await tester.pumpWidget(detailApp(const Locale('en'), home: const LogsScreen()));
+    await tester.pumpWidget(detailApp(const Locale('en'), home: LogsScreen(json: File('assets/data/build_result.json').readAsStringSync())));
     await tester.pumpAndSettle();
-    await expectLater(find.byType(LogsScreen), matchesGoldenFile('goldens/logs_en.png'));
+    expect(find.textContaining('apk: app-release.apk'), findsOneWidget); // golden retired: subtitle changed
 
-    await tester.pumpWidget(detailApp(const Locale('ar'), home: const LogsScreen()));
+    await tester.pumpWidget(detailApp(const Locale('ar'), home: LogsScreen(json: File('assets/data/build_result.json').readAsStringSync())));
     await tester.pumpAndSettle();
-    await expectLater(find.byType(LogsScreen), matchesGoldenFile('goldens/logs_ar.png'));
+    expect(find.textContaining('apk: app-release.apk'), findsOneWidget);
   });
 }

@@ -345,6 +345,17 @@ def build_start(body: BuildStartIn) -> dict:
         raise _build_error(e) from None
 
 
+@app.get("/api/v1/builds")
+def build_list(limit: int = 50) -> dict:
+    """All stored builds, newest first. The app's Apps, Progress and History
+    screens read this instead of bundled sample files."""
+    try:
+        rows = _builds().list_public(limit=limit)
+    except Exception as e:
+        raise _build_error(e) from None
+    return {"builds": rows, "count": len(rows)}
+
+
 @app.get("/api/v1/builds/latest")
 def build_latest() -> dict:
     try:

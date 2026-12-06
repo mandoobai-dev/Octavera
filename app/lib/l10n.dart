@@ -288,7 +288,7 @@ class S {
       : 'Backend unreachable right now; the free service may be sleeping. Try again in a minute.';
   String get signingLabel => isAr ? 'التوقيع' : 'SIGNING';
   String get appVersionLabel => isAr ? 'إصدار التطبيق' : 'APP VERSION';
-  String get logsSub => isAr ? 'سجل محفوظ من آخر تشغيل بناء حقيقي.' : 'Saved log of the last real build run.';
+  String get logsSub => isAr ? 'سجل آخر بناء حقيقي على الخادم.' : 'Log of the latest real build on the backend.';
   // M8 step (d): real Start build flow + Generate searching state
   String get searchingLabel => isAr ? 'يبحث ويرشّح...' : 'searching and filtering...';
   String get buildStartQueued => isAr ? 'بدأ البناء عبر الخادم' : 'Build started through the backend';
@@ -314,6 +314,8 @@ class S {
         'failed': 'Failed',
       })[stage] ?? stage;
   String get buildFailedAt => isAr ? 'فشل في الخطوة:' : 'Failed at step:';
+  String get buildOpenFailed => isAr ? 'تعذر فتح المتصفح. جرّب من تبويب التطبيقات.' : 'Could not open the browser. Try from the Apps tab.';
+  String get noSizeKnown => isAr ? 'الحجم غير معروف' : 'size unknown';
   String get buildDownloadApk => isAr ? 'تنزيل الـ APK' : 'Download APK';
   String get buildLinkCopied => isAr
       ? 'نُسخ رابط التنزيل. افتحه في المتصفح لتثبيت الـ APK.'
@@ -334,8 +336,8 @@ class S {
   String get drawerSavedIdeas => isAr ? 'الأفكار المحفوظة' : 'Saved ideas';
   String get savedIdeasTileHint => isAr ? 'محفوظة على هذا الجهاز' : 'Saved on this device';
   String get planEmpty => isAr
-      ? 'لا مخططات بعد. لما تولّد مشروعاً حقيقياً بتظهر خطته هنا.'
-      : 'No plans yet. When you generate a real project, its plan shows up here.';
+      ? 'الخادم ما بيحفظ مخطط البناء بعد. خطوات البناء الحقيقية بتظهر بتبويب التقدم.'
+      : 'The backend does not store the build blueprint yet. Real build steps show in the Progress tab.';
   String get builderEmpty => isAr
       ? 'لا نتائج بناء بعد. ابدأ بناء من شاشة التوليد وبتظهر هنا.'
       : 'No build results yet. Start a build from the Generate screen and it shows up here.';

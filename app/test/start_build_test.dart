@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle, SystemChannels;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:octavera/l10n.dart';
@@ -186,17 +186,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('download-apk')), findsOneWidget);
 
-    String? clipped;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        clipped = (call.arguments as Map)['text'] as String?;
-      }
-      return null;
-    });
+    Uri? opened;
+    final oldOpener = urlOpener;
+    urlOpener = (u) async {
+      opened = u;
+      return true;
+    };
+    addTearDown(() => urlOpener = oldOpener);
     await tester.tap(find.byKey(const Key('download-apk')));
     await tester.pumpAndSettle();
-    expect(clipped, 'https://octavera-515q.onrender.com/api/v1/builds/b1/apk');
-    expect(find.text('Download link copied. Open it in a browser to install the APK.'), findsOneWidget);
+    expect(opened.toString(), 'https://octavera-515q.onrender.com/api/v1/builds/b1/apk');
   });
 
   testWidgets('Builds tab shows the failing step on a failed build', (tester) async {

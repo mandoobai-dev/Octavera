@@ -218,6 +218,13 @@ class GitHubBuilds:
         self._put(rec)
         return self._public(rec)
 
+    def list_public(self, limit: int = 50) -> list[dict]:
+        """Every stored build, newest first, in the public shape. Read only: it
+        does not poll GitHub, so a running build shows its last known stage;
+        /builds/latest and /builds/{id} are the ones that refresh."""
+        builds = self._load()[-int(limit):]
+        return [self._public(r) | {"at": r.get("at") or r.get("created_at")} for r in reversed(builds)]
+
     def latest(self) -> dict:
         builds = self._load()
         if not builds:

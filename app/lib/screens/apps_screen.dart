@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
+import '../services/backend_builds.dart';
 import '../theme.dart';
 import '../widgets/spec_components.dart';
 import 'builds_screen.dart' show MainTabs;
@@ -29,9 +30,76 @@ class _AppsScreenState extends State<AppsScreen> {
   final Set<String> _removed = {};
 
   Future<Map<String, dynamic>> _load() async {
-    // Clean version: no bundled saved runs. Injected payloads (tests) only.
-    if (widget.json == null) return const <String, dynamic>{};
-    return jsonDecode(widget.json!) as Map<String, dynamic>;
+    // An injected payload (tests) wins. Otherwise the apps, versions and
+    // downloads come from the real builds the backend stored.
+    if (widget.json != null) return jsonDecode(widget.json!) as Map<String, dynamic>;
+    try {
+      final client = BackendBuilds();
+      final builds = [for (final b in ((await client.list())['builds'] as List? ?? const [])) if (b is Map<String, dynamic>) b];
+      var ideas = <Map<String, dynamic>>[];
+      try {
+        ideas = [for (final r in ((await client.ideas())['results'] as List? ?? const [])) if (r is Map<String, dynamic> && r['idea'] is Map) (r['idea'] as Map).cast<String, dynamic>()];
+      } catch (_) {
+        // Descriptions are a bonus; the app list does not depend on them.
+      }
+      return appsFromBuilds(builds, ideas);
+    } catch (_) {
+      return const <String, dynamic>{};
+    }
+  }
+
+  /// Turns the backend build list (newest first) into the shape the three tabs
+  /// draw. Only builds that finished are apps and downloads; every build,
+  /// including failed ones, is a row in Versions. Nothing here is invented:
+  /// a size the backend does not report stays 0 and the row says "unknown".
+  static Map<String, dynamic> appsFromBuilds(List<Map<String, dynamic>> builds, List<Map<String, dynamic>> ideas) {
+    if (builds.isEmpty) return const <String, dynamic>{};
+    final oldestFirst = builds.reversed.toList();
+    final perApp = <String, int>{};
+    final versions = <Map<String, dynamic>>[];
+    for (final b in oldestFirst) {
+      final name = (b['idea_name'] ?? '') as String;
+      final n = (perApp[name] ?? 0) + 1;
+      perApp[name] = n;
+      versions.add({
+        'app': name,
+        'version': '$n',
+        'parent': n > 1 ? '${n - 1}' : null,
+        'note': '${b['stage'] ?? ''}${(b['detail'] ?? '') != '' ? ': ${b['detail']}' : ''}',
+      });
+    }
+    final apps = <Map<String, dynamic>>[];
+    final downloads = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final b in builds) {
+      if (b['stage'] != 'done') continue;
+      final name = (b['idea_name'] ?? '') as String;
+      final idea = ideas.where((i) => i['name'] == name).toList();
+      if (seen.add(name)) {
+        apps.add({
+          'name': name,
+          'package': (b['id'] ?? '') as String,
+          'version': '${perApp[name]}',
+          'status': 'built',
+          'tag': idea.isEmpty ? '' : (idea.first['category'] ?? '') as String,
+          'idea': idea.isEmpty ? '' : (idea.first['description'] ?? '') as String,
+        });
+      }
+      downloads.add({
+        'name': (b['apk_name'] ?? '$name.apk') as String,
+        'app': name,
+        'bytes': 0,
+        'sha': (b['sha256'] ?? '-') as String,
+        'id': b['id'],
+      });
+    }
+    return {
+      'source': 'Real builds stored on the backend.',
+      'live': true,
+      'apps': apps,
+      'versions': versions.reversed.toList(),
+      'downloads': downloads,
+    };
   }
 
   Widget _empty(String msg) => ListView(
@@ -89,7 +157,7 @@ class _AppsScreenState extends State<AppsScreen> {
         for (final a in (d['apps'] as List).cast<Map<String, dynamic>>()) ...[
           ProjectCard(
             name: a['name'] as String,
-            category: '${s.tagLabel(a['tag'] as String)} · ${a['package'] as String}',
+            category: [if ((a['tag'] as String).isNotEmpty) s.tagLabel(a['tag'] as String), a['package'] as String].join(' · '),
             versionLabel: s.versionLabel,
             version: s.digitsText(a['version'] as String),
             statusKey: 'ok',
@@ -178,6 +246,7 @@ class _AppsScreenState extends State<AppsScreen> {
   Widget _downloads(S s, Map<String, dynamic> d) {
     if (d.isEmpty) return _empty(s.downloadsEmpty);
     String fmtBytes(int b) {
+      if (b == 0) return s.noSizeKnown;
       final mb = b / (1024 * 1024);
       return '${s.digitsText(mb.toStringAsFixed(1))} ${s.kb} · ${s.digitsText(b.toString())} ${s.isAr ? 'بايت' : 'bytes'}';
     }
@@ -192,7 +261,20 @@ class _AppsScreenState extends State<AppsScreen> {
             meta: fmtBytes(f['bytes'] as int),
             sha: 'SHA-256 ${f['sha'] as String}',
             signText: s.signDebug,
-            onDownload: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.downloadsNeedBackend))),
+            onDownload: () async {
+              final id = f['id'];
+              if (id is! String) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.downloadsNeedBackend)));
+                return;
+              }
+              var ok = false;
+              try {
+                ok = await urlOpener(BackendBuilds().apkUrl(id));
+              } catch (_) {
+                ok = false;
+              }
+              if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildOpenFailed)));
+            },
             onDetails: () => _showIdea(s, d, f['app'] as String),
             onDelete: () {
               setState(() => _removed.add(f['name'] as String));
@@ -202,7 +284,7 @@ class _AppsScreenState extends State<AppsScreen> {
           const SizedBox(height: 12),
         ],
         const SizedBox(height: 4),
-        Container(
+        if (d['live'] != true) Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: AppColors.degraded.withValues(alpha: 0.10),

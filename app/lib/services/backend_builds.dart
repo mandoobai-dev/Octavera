@@ -4,8 +4,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+
+/// Opens a URL in the phone's browser (used for APK downloads). Tests replace it.
+Future<bool> Function(Uri url) urlOpener = (Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
 /// App-wide signal that build state changed, so the Builds screen (which an
 /// IndexedStack keeps alive in the background) resets its stale live card and
@@ -93,6 +97,9 @@ class BackendBuilds {
       _call('POST', _u('/api/v1/builds'), {'idea_file': ideaFile});
 
   Future<Map<String, dynamic>> status(String buildId) => _call('GET', _u('/api/v1/builds/$buildId'));
+
+  /// Every build the backend has stored, newest first: {builds: [...]}.
+  Future<Map<String, dynamic>> list() => _call('GET', _u('/api/v1/builds'));
 
   Future<Map<String, dynamic>> latest() => _call('GET', _u('/api/v1/builds/latest'));
 

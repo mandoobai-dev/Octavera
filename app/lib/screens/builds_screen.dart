@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../l10n.dart';
 import '../services/backend_builds.dart';
@@ -47,6 +46,7 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
   late final Future<Map<String, dynamic>> _buildFuture = _build();
 
   Map<String, dynamic>? _live;
+  List<Map<String, dynamic>> _history = const [];
   Timer? _poll;
   bool _startingSaved = false;
 
@@ -70,6 +70,7 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
       // Reset the stale card immediately: a new build was just started, so the
       // old done/failed card must not pretend to be this run.
       setState(() {
+        _tab = 1; // take the user to the Builder section: waiting, building, progress
         _live = {
           'stage': 'queued',
           'idea': {'name': BuildsEvents.lastIdeaName},
@@ -98,6 +99,10 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
       final st = await builds.latest();
       if (!mounted) return;
       setState(() => _live = st);
+      builds.list().then((d) {
+        if (!mounted) return;
+        setState(() => _history = [for (final b in (d['builds'] as List? ?? const [])) if (b is Map<String, dynamic>) b]);
+      }).catchError((Object _) {});
       _poll?.cancel();
       if (_active(st)) {
         _poll = Timer(widget.pollInterval, _pollLive);
@@ -159,14 +164,67 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _copyApkLink(S s) async {
+  /// Opens the finished APK in the phone's browser to download it.
+  Future<void> _openApk(S s) async {
     final live = _live;
     final builds = widget.builds;
     if (live == null || builds == null) return;
-    await Clipboard.setData(ClipboardData(text: builds.apkUrl(live['id'] as String).toString()));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildLinkCopied)));
+    var ok = false;
+    try {
+      ok = await urlOpener(builds.apkUrl(live['id'] as String));
+    } catch (_) {
+      ok = false;
     }
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.buildOpenFailed)));
+    }
+  }
+
+  /// The Progress tab's data, built from the real latest build and the stored
+  /// build list. Empty when there is no build at all. Never invents a step:
+  /// only generate, build and package are shown, from the backend stage.
+  Map<String, dynamic> _liveProgress() {
+    final live = _live;
+    if (live == null) return const <String, dynamic>{};
+    final stage = live['stage'] as String? ?? '';
+    final name = (live['idea_name'] ?? (live['idea'] is Map ? (live['idea'] as Map)['name'] : null) ?? '') as String;
+    String state(String key) {
+      const order = ['generate', 'build', 'package'];
+      final i = order.indexOf(key);
+      switch (stage) {
+        case 'queued':
+          return 'waiting';
+        case 'generating':
+          return i == 0 ? 'running' : 'waiting';
+        case 'building':
+          return i == 0 ? 'done' : (i == 1 ? 'running' : 'waiting');
+        case 'done':
+          return 'done';
+        default:
+          return 'waiting';
+      }
+    }
+
+    final stages = stage == 'failed'
+        ? <Map<String, dynamic>>[]
+        : <Map<String, dynamic>>[for (final k in ['generate', 'build', 'package']) {'key': k, 'state': state(k)}];
+    final log = <String>[
+      'build: $name',
+      'stage: $stage',
+      if ((live['detail'] ?? '') != '') 'detail: ${live['detail']}',
+      if ((live['run_url'] ?? '') != '') 'run: ${live['run_url']}',
+      if ((live['sha256'] ?? '') != '') 'sha256: ${live['sha256']}',
+    ];
+    final hist = _history.reversed.toList(); // oldest first; the screen reverses it
+    return {
+      'stages': stages,
+      'log': log,
+      'versions': [
+        for (var i = 0; i < hist.length; i++)
+          {'version': '${i + 1}', 'note': '${hist[i]['idea_name'] ?? ''}: ${hist[i]['stage'] ?? ''}'},
+      ],
+      'source': 'Real builds from the backend (GitHub Actions).',
+    };
   }
 
   Future<Map<String, dynamic>> _plan() async {
@@ -538,7 +596,7 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
           const SizedBox(height: 12),
           GradientButton(
             key: const Key('download-apk'),
-            onPressed: () => _copyApkLink(s),
+            onPressed: () => _openApk(s),
             icon: Icons.download,
             label: s.buildDownloadApk,
           ),
@@ -555,8 +613,9 @@ class _BuildsScreenState extends State<BuildsScreen> with WidgetsBindingObserver
     return FutureBuilder<Map<String, dynamic>>(
       future: _buildFuture,
       builder: (context, snap) {
-        final b = snap.data;
+        var b = snap.data;
         if (b == null) return const Center(child: CircularProgressIndicator());
+        if (widget.buildJson == null) b = _liveProgress();
         if (b.isEmpty) return _emptyTab((_live != null && _active(_live!)) ? s.progressWaiting : s.progressEmpty);
         final stepLabels = {
           'plan': s.stepPlan,

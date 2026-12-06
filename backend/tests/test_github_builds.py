@@ -223,6 +223,10 @@ def test_api_start_status_download(monkeypatch, tmp_path):
     r = c.get("/api/v1/builds/latest")
     assert r.json()["id"] == bid and r.json()["stage"] == "done"
 
+    r = c.get("/api/v1/builds")  # the app's Apps/Progress screens read this list
+    assert r.status_code == 200 and r.json()["count"] == 1
+    assert r.json()["builds"][0]["id"] == bid and r.json()["builds"][0]["stage"] == "done"
+
     r = c.get(f"/api/v1/builds/{bid}/apk")
     assert r.status_code == 200 and r.content == b"PK demo"
     assert r.headers["X-Octavera-SHA256"]
@@ -233,6 +237,7 @@ def test_api_unknown_build_404(monkeypatch, tmp_path):
     c = api_client(monkeypatch, tmp_path, [])
     assert c.get("/api/v1/builds/nope").status_code == 404
     assert c.get("/api/v1/builds/latest").status_code == 404
+    assert c.get("/api/v1/builds").json() == {"builds": [], "count": 0}
 
 
 def test_default_fetcher_strips_token_on_redirect():

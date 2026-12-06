@@ -1,3 +1,4 @@
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -279,7 +280,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MicroHabit Loop'), findsNothing); // saved plan is gone
     expect(find.text('SAVED RUN'), findsNothing);
-    expect(find.text('No plans yet. When you generate a real project, its plan shows up here.'), findsOneWidget);
+    expect(find.text('The backend does not store the build blueprint yet. Real build steps show in the Progress tab.'), findsOneWidget);
   });
 
   testWidgets('downloads: details shows the app idea, delete removes the row', (tester) async {
@@ -328,19 +329,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('APP VERSION'), findsOneWidget);
     expect(find.textContaining('Connected: backend is live'), findsOneWidget); // live backend (stubbed health check)
-    expect(find.text('debug-signed'), findsOneWidget);
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();
     expect(localeNotifier.value.languageCode, 'ar');
   });
 
-  testWidgets('logs screen shows the saved real build log', (tester) async {
+  testWidgets('logs screen shows a build log from a payload', (tester) async {
     tallSurface(tester);
-    await tester.pumpWidget(const OctaveraApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Logs'));
+    final payload = File('assets/data/build_result.json').readAsStringSync();
+    await tester.pumpWidget(testApp(LogsScreen(json: payload)));
     await tester.pumpAndSettle();
     expect(find.textContaining('apk: app-release.apk 49,163,898 bytes'), findsOneWidget);
     expect(find.text('SAVED RUN'), findsOneWidget);

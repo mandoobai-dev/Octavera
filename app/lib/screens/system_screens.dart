@@ -11,7 +11,6 @@ import '../main.dart' show localeNotifier;
 import '../theme.dart';
 import '../widgets/section_header.dart';
 import '../widgets/spec_components.dart';
-import 'builds_screen.dart' show buildAsset;
 import 'generate_screen.dart' show discoverAsset;
 
 Widget _route(Widget child) => Scaffold(
@@ -354,15 +353,35 @@ class BackendHealthCard extends StatelessWidget {
   }
 }
 
-/// Logs screen (M8 step c, group 4): the saved log of the last real build
-/// run (47439369925, Focus Sprints 0.1.1). Live logs stream from the backend
-/// once it is connected.
+/// Logs screen: the latest real build from the backend (stage, detail, run
+/// link). A saved payload can be injected for tests.
 class LogsScreen extends StatelessWidget {
   const LogsScreen({super.key, this.json});
   final String? json;
 
-  Future<Map<String, dynamic>> _load() async =>
-      jsonDecode(json ?? await rootBundle.loadString(buildAsset)) as Map<String, dynamic>;
+  /// An injected payload (tests) wins. Otherwise the log is the real latest
+  /// build from the backend; no build yet gives an empty map.
+  Future<Map<String, dynamic>> _load() async {
+    if (json != null) return jsonDecode(json!) as Map<String, dynamic>;
+    try {
+      final st = await BackendBuilds().latest();
+      final url = (st['run_url'] ?? '') as String;
+      return {
+        'app': (st['idea_name'] ?? '') as String,
+        'run': url.isEmpty ? (st['id'] ?? '') as String : url.split('/').last,
+        'live': true,
+        'log': <String>[
+          'stage: ${st['stage'] ?? ''}',
+          if ((st['detail'] ?? '') != '') 'detail: ${st['detail']}',
+          if (url.isNotEmpty) 'run: $url',
+          if ((st['sha256'] ?? '') != '') 'sha256: ${st['sha256']}',
+        ],
+        'source': 'Latest real build on the backend (GitHub Actions).',
+      };
+    } catch (_) {
+      return const <String, dynamic>{};
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -373,10 +392,12 @@ class LogsScreen extends StatelessWidget {
         builder: (context, snap) {
           final b = snap.data;
           return ListView(padding: const EdgeInsets.all(16), children: [
-            PageHeader(title: s.drawerLogs, subtitle: s.logsSub, chip: s.savedRunTag),
+            PageHeader(title: s.drawerLogs, subtitle: s.logsSub, chip: (b != null && b['live'] == true) ? null : s.savedRunTag),
             const SizedBox(height: 20),
             if (b == null)
               const Center(child: CircularProgressIndicator())
+            else if (b.isEmpty)
+              Text(s.progressEmpty, style: const TextStyle(color: AppColors.textSecondary, height: 1.5))
             else ...[
               Row(children: [
                 Expanded(child: Text(b['app'] as String, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
