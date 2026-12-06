@@ -1,0 +1,13 @@
+Octavera is released under the MIT License (see LICENSE).
+
+Bundled fonts (app/assets/fonts) are licensed separately under the SIL Open
+Font License 1.1. The full text and copyright line of each is in the files
+next to the fonts:
+
+- Inter                  app/assets/fonts/OFL.inter.txt
+- IBM Plex Sans Arabic   app/assets/fonts/OFL.ibmplexsansarabic.txt
+- Instrument Serif       app/assets/fonts/OFL.instrumentserif.txt
+- JetBrains Mono         app/assets/fonts/OFL.jetbrainsmono.txt
+
+Dart and Python dependencies keep their own licenses; see pubspec.yaml and
+backend/requirements.txt.

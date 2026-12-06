@@ -1,6 +1,6 @@
 """Octavera's own generation knowledge. Not per app: these rules apply to every
 generated game. Flame calls listed here were compiled and analyzed against the
-pinned version (see tests and docs/MILESTONE_NOTES.md); anything not listed is
+pinned version (see tests); anything not listed is
 unverified and the analyzer decides."""
 from __future__ import annotations
 

@@ -1,21 +1,55 @@
 # Octavera
 
-AI app factory: eight specialized AI managers research, score and approve app
-ideas, then generate, test and build real Flutter apps. Arabic and English UI.
-Status: see docs/ARCHITECTURE.md (updated Dec 6, 2026) and docs/MILESTONE_NOTES.md.
+An AI app factory. Eight AI "managers" research, score and approve app ideas,
+then the backend generates, tests and builds a real Flutter Android app through
+GitHub Actions. Arabic and English UI. Free tools only: no paid APIs, no cards.
+
+> Status: early and working, not polished. Everything below was built and run
+> in CI. Nothing here has been verified on a large range of phones. See
+> "Known limitations".
+
+## Screenshots
+
+These are **test renders**, not phone screenshots. They are produced by the
+app's own widget tests with fixture data (some screens say SAMPLE DATA or saved
+run on purpose), so they show layout and Arabic/English RTL, not live results.
+
+| | English | Arabic |
+|---|---|---|
+| Ideas | ![Ideas](docs/img/ideas_en.png) | ![Ideas](docs/img/ideas_ar.png) |
+| Score detail | ![Score](docs/img/score_en.png) | ![Score](docs/img/score_ar.png) |
+| Builds | ![Builds](docs/img/builds_live_done_en.png) | ![Builds](docs/img/builds_live_done_ar.png) |
+| Apps and downloads | ![Apps](docs/img/apps_downloads_en.png) | ![Apps](docs/img/apps_downloads_ar.png) |
+| Providers | ![Providers](docs/img/providers_en.png) | ![Providers](docs/img/providers_ar.png) |
+
+## Get the app
+
+Download the APK from the latest [Release](../../releases). It is signed with a
+fixed debug key: fine for trying it, not for the Play Store. Android only.
+
+## How it works
+
+1. Discovery: one manager proposes ideas, code looks up public evidence
+   (GitHub, pub.dev, npm, Stack Overflow), the managers score each idea.
+2. A deterministic scoring engine turns manager ratings into the final score.
+   The AI never sets the score directly.
+3. Approved ideas can be built: the backend asks a model for the code, a GitHub
+   Actions workflow tests and builds it, and the app links the APK.
+4. An outbound guard blocks personal data, secrets and URLs from going to model
+   providers. Only generic idea text is sent.
 
 ## Repository layout
 
 - `app/` - Flutter interface (Dart). Dark "Mission Control" design, copper
   accent, AR/EN with full RTL. Dashboard, Managers, Builds and Apps read the
-  backend; the Gallery stays a labelled design gallery with sample data.
+  backend.
 - `backend/` - FastAPI backend: deterministic scoring engine, manager layer,
   provider chain (Gemini, Groq, Cloudflare, OpenRouter, NVIDIA, Ollama) with an
   outbound guard that blocks personal data, secrets and URLs from leaving, and
   a durable store (SQLite, or Cloudflare D1 on the host).
 - `db/` - PostgreSQL schema (17 tables, RLS) as plain SQL migrations plus a
   static validator. Planned shape only: the backend does not use it yet.
-- `docs/` - architecture, API spec, design spec.
+- `docs/` - architecture, API spec, design spec, screenshots.
 - `.github/workflows/` - CI: backend tests, database migration check on real
   Postgres, Flutter analyze/test/APK+AAB build.
 
@@ -55,6 +89,7 @@ this repository, ever.
   the code (50 requests). Others are counted but not stopped unless DAILY_LIMITS is set.
 - Gemini's unpaid tier may use submitted content to improve Google's products;
   only generic idea text is sent.
+- The Stack Overflow evidence source currently answers HTTP 400 when called from the free Render host (works elsewhere); research then uses the other sources.
 - Render's free disk is wiped on redeploy; the durable store (D1) is what survives.
 - Dart code compiles only in CI here. Nothing is verified on a real phone or emulator.
 - The access key gate (OCTAVERA_API_KEY) is off.
@@ -63,3 +98,14 @@ this repository, ever.
   `--no-fatal-infos` until it is.
 - Design hex values are estimates from a reference JPEG; confirm on a real
   phone (docs/DESIGN_SPEC.md).
+
+## Credits
+
+Built with the help of Instinct, an AI assistant.
+
+بُني بمساعدة Instinct، مساعد ذكاء اصطناعي.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled fonts are under the SIL Open Font License,
+see [NOTICE](NOTICE).
